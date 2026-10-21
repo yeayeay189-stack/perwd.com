@@ -199,6 +199,38 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
 .modrow button:hover { color: var(--accent); border-color: var(--accent); }
 code { font-family: var(--font-mono); font-size: .85em; background: var(--sunk); padding: 1px 4px; border-radius: 3px; }
 
+.pack { background: var(--surface); border: 1px solid var(--accent); border-radius: var(--radius); }
+.pack > summary { list-style: none; cursor: pointer; padding: 12px 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.pack > summary::-webkit-details-marker { display: none; }
+.pack-title { font: 600 1.1rem var(--font-display); display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pack-title .eyebrow { font: 500 .66rem var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); border: 1px solid var(--accent); border-radius: 3px; padding: 0 5px; }
+.pack-title .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pack-sub { font: .8rem var(--font-mono); color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+.people { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-left: auto; }
+.person { display: inline-flex; align-items: center; gap: 5px; font-size: .78rem; background: var(--sunk); border-radius: 999px; padding: 1px 9px 1px 6px; }
+.person::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.pack-body { border-top: 1px solid var(--line); padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 12px; }
+.pack-controls { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+@media (max-width: 700px) { .pack-controls { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.pack-controls label { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pack-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.pack-actions .btn { padding: 5px 12px; font-size: .85rem; }
+.pack-mods { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 6px; }
+.pmod { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; background: var(--bg); }
+.pmod img, .pmod .noimg { width: 28px; height: 28px; border-radius: 4px; flex: none; object-fit: cover; background: var(--sunk); }
+.pmod-main { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+.pmod-main a { font-weight: 600; font-size: .88rem; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pmod-main a:hover { text-decoration: underline; }
+.pmod-main small { font-size: .72rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pmod .warn { font: 600 .66rem var(--font-mono); color: var(--warn); border: 1px solid var(--warn); border-radius: 3px; padding: 0 4px; white-space: nowrap; }
+.pmod button { border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 1.05rem; padding: 0 4px; }
+.pmod button:hover { color: var(--danger); }
+.pack-log { font-size: .8rem; color: var(--muted); }
+.pack-log summary { cursor: pointer; }
+.pack-log ol { margin: 6px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 2px; }
+.btn.in-pack { border-color: var(--accent); color: var(--accent); }
+.invite { display: flex; gap: 6px; }
+.invite input { flex: 1; min-width: 0; font: .8rem var(--font-mono); }
 @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
 </style>
 </head>
@@ -216,6 +248,7 @@ code { font-family: var(--font-mono); font-size: .85em; background: var(--sunk);
       <div class="dd-foot"><span class="hint">Changes apply on the next search</span><button type="button" class="btn primary" id="sites-go">Search</button></div>
     </div>
   </details>
+  <button type="button" class="btn" id="open-team">Team pack</button>
   <button type="button" class="btn ghost" id="open-settings">CurseForge key</button>
 </header>
 
@@ -376,6 +409,36 @@ code { font-family: var(--font-mono); font-size: .85em; background: var(--sunk);
   </details>
 
   <section class="results" aria-live="polite">
+    <details class="pack" id="pack" open hidden>
+      <summary>
+        <span class="pack-title"><span class="eyebrow">Team pack</span><span class="nm" id="pack-name-h">Our modpack</span></span>
+        <span class="pack-sub" id="pack-sub"></span>
+        <span class="people" id="pack-people"></span>
+      </summary>
+      <div class="pack-body">
+        <div class="pack-controls">
+          <label><span class="label">Pack name</span><input class="field" id="pack-name" maxlength="80"></label>
+          <label><span class="label">Minecraft</span><select class="field" id="pack-version"></select></label>
+          <label><span class="label">Loader</span><select class="field" id="pack-loader">
+            <option value="">Any</option><option value="fabric">Fabric</option><option value="forge">Forge</option><option value="neoforge">NeoForge</option><option value="quilt">Quilt</option>
+          </select></label>
+          <label><span class="label">You're shown as</span><input class="field" id="pack-me" maxlength="32"></label>
+        </div>
+        <div class="invite">
+          <input class="field" id="pack-link" readonly aria-label="Invite link">
+          <button type="button" class="btn primary" id="pack-copy">Copy invite link</button>
+        </div>
+        <div class="pack-actions">
+          <button type="button" class="btn" id="pack-search">Find mods for this pack</button>
+          <button type="button" class="btn" id="pack-list">Copy mod list</button>
+          <button type="button" class="btn ghost" id="pack-leave">Leave pack</button>
+        </div>
+        <div class="pack-sub" id="pack-status"></div>
+        <input class="field" id="pack-filter" type="search" placeholder="Filter this pack's mods" aria-label="Filter this pack's mods" hidden>
+        <div class="pack-mods" id="pack-mods"></div>
+        <details class="pack-log"><summary>Recent changes</summary><ol id="pack-log"></ol></details>
+      </div>
+    </details>
     <div class="bar">
       <div class="status" id="status"></div>
       <label class="check" style="font-size:.85rem">Show by
@@ -426,11 +489,35 @@ code { font-family: var(--font-mono); font-size: .85em; background: var(--sunk);
   </form>
 </dialog>
 
+<dialog id="team">
+  <form method="dialog" class="dlg" id="team-form">
+    <div class="dlg-head"><h2>Make a modpack together</h2><button class="btn ghost" value="cancel" formnovalidate>Close</button></div>
+    <div class="dlg-body">
+      <p class="hint" style="font-size:.9rem;color:var(--ink)">Start a pack, send the invite link to your friends, and add mods from your searches. Everyone with the link sees changes within a few seconds and can add or remove mods.</p>
+      <div class="note err" id="team-needs-relay" hidden>Team packs are stored by your relay. Add your relay address under "CurseForge key" first, and give the Worker a D1 database (see the setup steps).</div>
+      <div class="row2">
+        <label class="group"><span class="label">Pack name</span><input class="field" id="team-name" maxlength="80" placeholder="Create Skies"></label>
+        <label class="group"><span class="label">Your name</span><input class="field" id="team-me" maxlength="32" placeholder="Steve"></label>
+      </div>
+      <div class="row2">
+        <label class="group"><span class="label">Minecraft</span><select class="field" id="team-version"></select></label>
+        <label class="group"><span class="label">Loader</span><select class="field" id="team-loader">
+          <option value="">Any</option><option value="fabric">Fabric</option><option value="forge">Forge</option><option value="neoforge">NeoForge</option><option value="quilt">Quilt</option>
+        </select></label>
+      </div>
+      <button class="btn primary" value="start" id="team-start">Start pack</button>
+      <span class="label" style="margin-top:8px">Or join one</span>
+      <div class="invite"><input class="field" id="team-join-link" placeholder="Paste an invite link" aria-label="Invite link"><button class="btn" value="join" id="team-join">Join</button></div>
+      <p class="hint" id="team-msg" aria-live="polite"></p>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="modlist">
   <div class="dlg">
     <div class="dlg-head"><h2 id="ml-title">Mods</h2><button class="btn ghost" id="ml-close" type="button">Close</button></div>
     <div class="dlg-body">
-      <input class="field" id="ml-filter" type="search" placeholder="Filter this list" aria-label="Filter mod list">
+      <div class="invite"><input class="field" id="ml-filter" type="search" placeholder="Filter this list" aria-label="Filter mod list"><button type="button" class="btn" id="ml-add-all" hidden>Add all to team pack</button></div>
       <div class="hint" id="ml-meta"></div>
       <div id="ml-body"></div>
     </div>
@@ -1363,6 +1450,9 @@ function card(it, i) {
     </div>
     <div class="card-foot">
       ${(it.source === "modrinth" && it.latestVersion) || (it.source === "ftb" && it.ftbVersion) || showMods ? `<button type="button" class="btn" data-mods="${i}">${state.f?.type === "modpack" ? "See mod list" : "See dependencies"}</button>` : ""}
+      ${team.data && it.source !== "technic" && !(state.f?.type === "modpack") ? (packHas(packKey(it))
+        ? `<button type="button" class="btn in-pack" data-pack-remove="${i}" title="Remove from the team pack">✓ In pack</button>`
+        : `<button type="button" class="btn" data-pack-add="${i}">+ Add to pack</button>`) : ""}
       <a class="btn ghost" href="${esc(it.url)}" target="_blank" rel="noopener" style="text-decoration:none">Open on ${esc(siteName(it.source))} ↗</a>
     </div>
   </article>`;
@@ -1419,12 +1509,13 @@ function clearNote(id) { $(`#notes [data-id="${id}"]`)?.remove(); }
 function clearNotes() { $("#notes").innerHTML = ""; }
 
 /* ---------- Mod list dialog ---------- */
-let mlRows = [];
+let mlRows = [], mlItem = null;
 async function openModList(it) {
   const dlg = $("#modlist");
   $("#ml-title").textContent = it.title;
   $("#ml-meta").textContent = "";
   $("#ml-filter").value = "";
+  $("#ml-add-all").hidden = true;
   $("#ml-body").innerHTML = '<p class="hint"><span class="spin"></span> Loading the list…</p>';
   dlg.showModal();
   try {
@@ -1471,6 +1562,8 @@ async function openModList(it) {
     }
     rows.sort((a, b) => (b.hit - a.hit) || a.title.localeCompare(b.title));
     mlRows = rows;
+    mlItem = it;
+    $("#ml-add-all").hidden = !team.data || !rows.some(r => r.source);
     $("#ml-meta").textContent = `${rows.length} entries${deps.versionNumber ? " · version " + deps.versionNumber : ""}${deps.fileName ? " · " + deps.fileName : ""}`;
     renderModList();
   } catch (e) {
@@ -1487,6 +1580,14 @@ function renderModList() {
     : '<p class="hint">Nothing in this list matches.</p>';
 }
 $("#ml-filter").addEventListener("input", renderModList);
+$("#ml-add-all").addEventListener("click", () => {
+  const mods = mlRows.filter(r => r.source && r.id != null).map(r => ({ site: r.source, id: String(r.id), slug: r.slug, title: r.title, icon: r.icon, url: r.url, kind: "mod", loaders: [], versions: [] }));
+  const fresh = mods.filter(m => !packHas(`${m.site}:${m.id}`));
+  for (const part of chunk(fresh, 100)) packOps(part.map(mod => ({ op: "add", mod })));
+  $("#ml-add-all").textContent = `Added ${fresh.length}`;
+  $("#ml-add-all").disabled = true;
+  setTimeout(() => { $("#ml-add-all").textContent = "Add all to team pack"; $("#ml-add-all").disabled = false; }, 2500);
+});
 $("#ml-close").addEventListener("click", () => $("#modlist").close());
 $("#ml-body").addEventListener("click", e => {
   const b = e.target.closest("[data-addmod]");
@@ -1498,6 +1599,10 @@ $("#ml-body").addEventListener("click", e => {
 $("#grid").addEventListener("click", e => {
   const b = e.target.closest("[data-mods]");
   if (b) openModList(shown[+b.dataset.mods]);
+  const add = e.target.closest("[data-pack-add]");
+  if (add) packOps([{ op: "add", mod: packModFromItem(shown[+add.dataset.packAdd]) }]);
+  const rm = e.target.closest("[data-pack-remove]");
+  if (rm) packOps([{ op: "remove", key: packKey(shown[+rm.dataset.packRemove]) }]);
 });
 
 /* ---------- Tags from Modrinth ---------- */
@@ -1545,6 +1650,239 @@ async function loadTags() {
   if (cats.status === "fulfilled" && cats.value) state.categories = cats.value;
   fillVersions(); fillCats();
 }
+
+/* ---------- Team packs ----------
+   A pack lives on the relay (Cloudflare D1). Everyone with the invite link polls it
+   every few seconds and sends small changes (add, remove, rename) that the relay
+   applies in order, so nobody overwrites anyone else. */
+const team = { id: null, relay: "", version: 0, data: null, online: [], timer: 0, lastHello: 0, failures: 0, pending: 0 };
+const mySid = (() => { let v = store.get("pf.sid"); if (!v) { v = Math.random().toString(36).slice(2, 12); store.set("pf.sid", v); } return v; })();
+function myName() {
+  let n = store.get("pf.name");
+  if (!n) { n = "Player " + Math.floor(1000 + Math.random() * 9000); store.set("pf.name", n); }
+  return n;
+}
+const packKey = it => `${it.source}:${it.id}`;
+const packHas = key => !!team.data?.mods.some(m => m.key === key);
+function packModFromItem(it) {
+  return { site: it.source, id: String(it.id), slug: it.slug, title: it.title, icon: it.icon || "", url: it.url, kind: state.f?.type || "mod", loaders: it.loaders || [], versions: it.versions || [] };
+}
+async function teamFetch(path, body, relay = team.relay) {
+  let r;
+  try {
+    r = await fetch(relay + path, body ? { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(body) } : {});
+  } catch { throw new Error("Can't reach the team pack server (your relay). Check your connection."); }
+  let j = {};
+  try { j = await r.json(); } catch {}
+  if (j.error === "no_database") throw new Error("The relay has no database yet. Give the Worker a D1 database binding named DB (see the setup steps), then try again.");
+  if (r.status === 404 && j.error === "not_found") throw new Error("That team pack doesn't exist. Check the invite link.");
+  if (r.status === 404 || r.status === 405) throw new Error("Your relay is an older version without team packs. Paste the newest cors-worker.js into the Worker and deploy it.");
+  if (r.status === 409) { const e = new Error(j.message || "Busy, try again."); e.busy = true; throw e; }
+  if (!r.ok) throw new Error(j.message || `The relay returned an error (${r.status}).`);
+  return j;
+}
+function inviteLink() {
+  const u = new URL(location.href);
+  u.search = ""; u.hash = "";
+  u.searchParams.set("pack", team.id);
+  u.searchParams.set("relay", team.relay);
+  return u.href;
+}
+function parseInvite(text) {
+  try {
+    const u = new URL(String(text).trim());
+    const id = u.searchParams.get("pack"), relay = u.searchParams.get("relay");
+    if (id && relay && /^https:\/\//.test(relay)) return { id, relay: relay.replace(/\/+$/, "") };
+  } catch {}
+  return null;
+}
+function applyPackAnswer(j) {
+  if (j.online) team.online = j.online;
+  if (!j.same && j.data) { team.data = j.data; team.version = j.version; }
+}
+async function openPack(id, relay, { fresh } = {}) {
+  team.id = id; team.relay = relay; team.version = 0; team.failures = 0;
+  if (fresh) applyPackAnswer(fresh);
+  store.set("pf.team", JSON.stringify({ id, relay }));
+  if (!state.proxy) { state.proxy = relay; store.set("pf.proxy", relay); }
+  if (location.protocol !== "file:") history.replaceState(null, "", inviteLink());
+  $("#pack").hidden = false; $("#pack").open = true;
+  renderPack();
+  await pollPack(true);
+}
+function leavePack() {
+  clearTimeout(team.timer);
+  Object.assign(team, { id: null, relay: "", version: 0, data: null, online: [] });
+  store.set("pf.team", null);
+  if (location.protocol !== "file:") { const u = new URL(location.href); u.searchParams.delete("pack"); u.searchParams.delete("relay"); history.replaceState(null, "", u.href); }
+  $("#pack").hidden = true;
+  renderResults();
+}
+async function pollPack(hello) {
+  clearTimeout(team.timer);
+  if (!team.id) return;
+  const id = team.id;
+  const sayHi = hello || Date.now() - team.lastHello > 15000;
+  try {
+    const q = new URLSearchParams({ v: team.version });
+    if (sayHi) { q.set("sid", mySid); q.set("who", myName()); team.lastHello = Date.now(); }
+    const j = await teamFetch(`/packs/${encodeURIComponent(id)}?${q}`);
+    if (team.id !== id) return;
+    const changed = !j.same;
+    applyPackAnswer(j);
+    team.failures = 0;
+    packStatus("");
+    if (changed || sayHi) { renderPack(); if (changed) renderResults(); }
+  } catch (e) {
+    if (team.id !== id) return;
+    team.failures++;
+    packStatus(e.message + (team.failures > 1 ? " Retrying…" : ""), true);
+    if (/doesn't exist|older version|no database/.test(e.message) && !team.data) return;
+  }
+  const wait = document.hidden ? 15000 : Math.min(3000 * 2 ** Math.max(0, team.failures - 1), 30000);
+  team.timer = setTimeout(() => pollPack(false), wait);
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && team.id) pollPack(false); });
+// Apply locally first so buttons react instantly; the relay's answer then replaces it.
+function applyLocal(ops) {
+  const d = team.data;
+  for (const op of ops) {
+    if (op.op === "add" && op.mod && !d.mods.some(m => m.key === `${op.mod.site}:${op.mod.id}`)) d.mods.push({ ...op.mod, key: `${op.mod.site}:${op.mod.id}`, by: myName(), at: Date.now() });
+    if (op.op === "remove") d.mods = d.mods.filter(m => m.key !== op.key);
+    if (op.op === "meta") for (const k of ["name", "version", "loader"]) if (op[k] !== undefined && (k !== "name" || op[k])) d[k] = op[k];
+  }
+}
+async function packOps(ops) {
+  if (!team.id || !team.data || !ops.length) return;
+  applyLocal(ops);
+  renderPack(); renderResults();
+  team.pending++;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const j = await teamFetch(`/packs/${encodeURIComponent(team.id)}/ops`, { by: myName(), ops });
+      team.pending--;
+      if (!team.pending) { applyPackAnswer(j); renderPack(); renderResults(); }
+      return;
+    } catch (e) {
+      if (e.busy && attempt < 4) { await sleep(300 * (attempt + 1)); continue; }
+      team.pending--;
+      packStatus("Couldn't save that change: " + e.message, true);
+      team.version = 0; pollPack(false);
+      return;
+    }
+  }
+}
+function packStatus(text, isErr) {
+  const el = $("#pack-status");
+  el.textContent = text;
+  el.style.color = isErr ? "var(--danger)" : "";
+}
+function packProblems(m, d) {
+  const probs = [];
+  if (d.version && m.versions?.length && !m.versions.some(v => v === d.version || d.version.startsWith(v + "."))) probs.push("no " + d.version);
+  const ok = d.loader === "quilt" ? ["quilt", "fabric"] : [d.loader];
+  const modLoaders = (m.loaders || []).filter(l => ["fabric", "forge", "neoforge", "quilt"].includes(l));
+  if (d.loader && modLoaders.length && !modLoaders.some(l => ok.includes(l))) probs.push("no " + d.loader);
+  return probs;
+}
+function fillPackVersionSelect(sel, current) {
+  const list = state.versionTags.length ? state.versionTags.filter(v => v.version_type === "release").map(v => v.version) : FALLBACK_VERSIONS;
+  const opts = current && !list.includes(current) ? [current, ...list] : list;
+  sel.innerHTML = '<option value="">Any</option>' + opts.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
+  sel.value = current || "";
+}
+function renderPack() {
+  const d = team.data;
+  if (!team.id) return;
+  $("#pack").hidden = false;
+  if (!d) { $("#pack-name-h").textContent = "Loading team pack…"; return; }
+  $("#pack-name-h").textContent = d.name;
+  if (document.activeElement !== $("#pack-name")) $("#pack-name").value = d.name;
+  if (document.activeElement !== $("#pack-me")) $("#pack-me").value = myName();
+  if (document.activeElement !== $("#pack-version")) fillPackVersionSelect($("#pack-version"), d.version);
+  if (document.activeElement !== $("#pack-loader")) $("#pack-loader").value = d.loader || "";
+  $("#pack-link").value = inviteLink();
+  const probs = d.mods.map(m => [m, packProblems(m, d)]);
+  const flagged = probs.filter(([, p]) => p.length).length;
+  $("#pack-sub").innerHTML = `<span><b>${d.mods.length}</b> mods</span>${d.version ? `<span>${esc(d.version)}</span>` : ""}${d.loader ? `<span style="text-transform:capitalize">${esc(d.loader)}</span>` : ""}${flagged ? `<span style="color:var(--warn)">${flagged} may not fit</span>` : ""}`;
+  const people = [...new Map(team.online.map(p => [p.sid, p])).values()];
+  $("#pack-people").innerHTML = people.map(p => `<span class="person" title="Online now">${esc(p.who)}${p.sid === mySid ? " (you)" : ""}</span>`).join("");
+  $("#pack-filter").hidden = d.mods.length < 12;
+  const q = $("#pack-filter").value.trim().toLowerCase();
+  const list = probs.filter(([m]) => !q || m.title.toLowerCase().includes(q)).sort((a, b) => (b[1].length - a[1].length) || a[0].title.localeCompare(b[0].title));
+  $("#pack-mods").innerHTML = d.mods.length ? list.map(([m, p]) => `<div class="pmod">${img(m.icon)}
+      <div class="pmod-main"><a href="${esc(m.url)}" target="_blank" rel="noopener" title="${esc(m.title)}">${esc(m.title)}</a>
+        <small><span class="dot ${SITES[m.site]?.dot || ""}"></span> ${esc(siteName(m.site))} · added by ${esc(m.by)}</small></div>
+      ${p.map(x => `<span class="warn" title="This mod didn't list support for that when it was added">${esc(x)}</span>`).join("")}
+      <button type="button" data-unpack="${esc(m.key)}" aria-label="Remove ${esc(m.title)}">×</button></div>`).join("")
+    : '<p class="hint">No mods yet. Search for mods and press "+ Add to pack", or open a modpack\'s mod list and add all of it.</p>';
+  $("#pack-log").innerHTML = d.log.slice(-15).reverse().map(l => `<li><b>${esc(l.by)}</b> ${esc(l.text)} · ${ago(new Date(l.at))}</li>`).join("");
+}
+$("#pack-mods").addEventListener("click", e => {
+  const b = e.target.closest("[data-unpack]");
+  if (b) packOps([{ op: "remove", key: b.dataset.unpack }]);
+});
+$("#pack-filter").addEventListener("input", renderPack);
+const commitName = () => { const v = $("#pack-name").value.trim(); if (v && v !== team.data?.name) packOps([{ op: "meta", name: v }]); };
+$("#pack-name").addEventListener("change", commitName);
+$("#pack-name").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } });
+$("#pack-version").addEventListener("change", e => packOps([{ op: "meta", version: e.target.value }]));
+$("#pack-loader").addEventListener("change", e => packOps([{ op: "meta", loader: e.target.value }]));
+$("#pack-me").addEventListener("change", e => { const v = e.target.value.trim(); if (v) { store.set("pf.name", v); pollPack(true); } });
+$("#pack-copy").addEventListener("click", async () => {
+  const el = $("#pack-link");
+  try { await navigator.clipboard.writeText(el.value); $("#pack-copy").textContent = "Copied"; }
+  catch { el.select(); $("#pack-copy").textContent = "Press Ctrl+C"; }
+  setTimeout(() => { $("#pack-copy").textContent = "Copy invite link"; }, 2000);
+});
+$("#pack-list").addEventListener("click", async () => {
+  const d = team.data; if (!d) return;
+  const text = `${d.name}${d.version ? " (" + d.version + (d.loader ? " " + d.loader : "") + ")" : ""}\n` + d.mods.map(m => `- ${m.title}: ${m.url}`).join("\n");
+  try { await navigator.clipboard.writeText(text); $("#pack-list").textContent = "Copied"; } catch { $("#pack-list").textContent = "Copy failed"; }
+  setTimeout(() => { $("#pack-list").textContent = "Copy mod list"; }, 2000);
+});
+$("#pack-search").addEventListener("click", () => {
+  const d = team.data; if (!d) return;
+  $("#type").value = "mod"; fillCats();
+  state.pickedVersions = new Set(d.version ? [d.version] : []); fillVersions();
+  $("#loader").value = d.loader || "";
+  state.include = []; state.exclude = []; renderChips();
+  $("#filters").open = true; $("#q").focus();
+  startSearch();
+});
+$("#pack-leave").addEventListener("click", leavePack);
+
+$("#open-team").addEventListener("click", () => {
+  if (team.id) { $("#pack").hidden = false; $("#pack").open = true; $("#pack").scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+  $("#team-me").value = store.get("pf.name") || "";
+  fillPackVersionSelect($("#team-version"), [...state.pickedVersions][0] || "");
+  $("#team-loader").value = $("#loader").value;
+  $("#team-needs-relay").hidden = !!state.proxy;
+  $("#team-msg").textContent = "";
+  $("#team").showModal();
+});
+$("#team-form").addEventListener("submit", async e => {
+  const action = e.submitter?.value;
+  if (action !== "start" && action !== "join") return;
+  e.preventDefault();
+  const me = $("#team-me").value.trim();
+  if (me) store.set("pf.name", me);
+  const msg = $("#team-msg");
+  try {
+    if (action === "start") {
+      if (!state.proxy) { msg.textContent = "Add your relay address under \"CurseForge key\" first."; return; }
+      msg.innerHTML = '<span class="spin"></span> Starting the pack…';
+      const j = await teamFetch("/packs", { by: myName(), name: $("#team-name").value.trim(), version: $("#team-version").value, loader: $("#team-loader").value }, state.proxy);
+      $("#team").close();
+      await openPack(j.id, state.proxy, { fresh: j });
+    } else {
+      const inv = parseInvite($("#team-join-link").value);
+      if (!inv) { msg.textContent = "That doesn't look like a Packfinder invite link. It should contain ?pack= and &relay=."; return; }
+      $("#team").close();
+      await openPack(inv.id, inv.relay);
+    }
+  } catch (err) { msg.textContent = err.message; }
+});
 
 /* ---------- Wiring ---------- */
 function renderSites() {
@@ -1684,8 +2022,15 @@ document.addEventListener("securitypolicyviolation", e => {
   cspWarned = true;
   note("The website hosting this page blocks requests to the mod sites, so searches can't run here. Free Neocities sites do this. Host the page somewhere that allows it (GitHub Pages, Cloudflare Pages, Netlify), use a Neocities Supporter account, or open the file directly on your computer.", "err", "csp");
 });
-loadTags();
+loadTags().then(() => { if (team.data) renderPack(); });
 startSearch();
+{
+  const inv = parseInvite(location.href);
+  let saved = null;
+  try { saved = JSON.parse(store.get("pf.team") || "null"); } catch {}
+  const t = inv || (saved?.id && saved?.relay ? saved : null);
+  if (t) openPack(t.id, t.relay);
+}
 </script>
 </body>
 </html>

@@ -8,6 +8,12 @@
 //   POST /manifests                          reads the mod list of up to 10 packs at once
 //        body: {"files":[{"id":123,"size":4567,"urls":["https://mediafilez.forgecdn.net/..."]}]}
 //        answer: {"results":{"123":[projectID, ...] | null | {"error":"..."}}}
+//
+// Team packs (needs a D1 database bound to this Worker as DB):
+//   POST /packs                  start a pack      body: {"by","name","version","loader"}
+//   GET  /packs/<id>?v=<n>       read a pack (answers {"same":true} if still at version n)
+//        &sid=<id>&who=<name>    also marks that person as online
+//   POST /packs/<id>/ops         change a pack     body: {"by","ops":[...]}
 
 const ALLOWED_HOSTS = ["edge.forgecdn.net", "mediafilez.forgecdn.net"];
 // Sites some browsers can't search directly; relayed for GET requests only.
@@ -38,12 +44,21 @@ function json(data, status = 200) {
 }
 
 export default {
-  async fetch(request) {
+  async fetch(request, env) {
     if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
     const path = new URL(request.url).pathname;
 
+    if (path === "/packs" || path.startsWith("/packs/")) {
+      if (!env.DB) return json({ error: "no_database", message: "This relay has no database. Add a D1 database binding named DB to the Worker." }, 501);
+      try {
+        return await packs(request, env.DB, path);
+      } catch (e) {
+        return json({ error: "server", message: String(e && e.message || e) }, 500);
+      }
+    }
+
     if (request.method === "POST" && path === "/manifests") return manifests(request);
-    if (request.method !== "GET") return new Response("Only GET and POST /manifests are allowed", { status: 405, headers: CORS });
+    if (request.method !== "GET") return new Response("Only GET, POST /manifests and /packs are allowed", { status: 405, headers: CORS });
 
     const raw = new URL(request.url).searchParams.get("url");
     if (!raw) return new Response("Packfinder relay is running. Add ?url=<CurseForge download link>.", { headers: CORS });
@@ -159,4 +174,134 @@ async function readZipEntry(url, total, wanted, budget) {
   if (entry.method === 0) return dec.decode(data);
   if (entry.method === 8) return inflateRaw(data);
   throw new Error("unsupported compression");
+}
+
+/* ---------- Team packs ----------
+   A pack is one JSON document with a version number. Changes arrive as small
+   operations (add a mod, remove one, rename the pack) and are applied on top of
+   whatever is stored, so two people editing at once don't overwrite each other. */
+
+const MAX_MODS = 1500;
+const MAX_LOG = 80;
+const ONLINE_MS = 45000;
+let tablesReady = false;
+
+async function ensureTables(db) {
+  if (tablesReady) return;
+  await db.batch([
+    db.prepare("CREATE TABLE IF NOT EXISTS packs (id TEXT PRIMARY KEY, version INTEGER NOT NULL, data TEXT NOT NULL, updated INTEGER NOT NULL)"),
+    db.prepare("CREATE TABLE IF NOT EXISTS presence (pack TEXT NOT NULL, sid TEXT NOT NULL, who TEXT NOT NULL, seen INTEGER NOT NULL, PRIMARY KEY (pack, sid))"),
+  ]);
+  tablesReady = true;
+}
+
+const str = (v, max) => String(v ?? "").trim().slice(0, max);
+const strList = (v, maxItems, maxLen) => (Array.isArray(v) ? v : []).slice(0, maxItems).map(x => str(x, maxLen)).filter(Boolean);
+
+function newId() {
+  const abc = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = crypto.getRandomValues(new Uint8Array(14));
+  return [...bytes].map(b => abc[b % abc.length]).join("");
+}
+
+function cleanMod(m) {
+  if (!m || typeof m !== "object") return null;
+  const site = str(m.site, 20), id = str(m.id, 64);
+  if (!site || !id) return null;
+  return {
+    key: `${site}:${id}`, site, id,
+    slug: str(m.slug, 120), title: str(m.title, 120) || id, icon: str(m.icon, 400), url: str(m.url, 400),
+    kind: str(m.kind, 20), loaders: strList(m.loaders, 12, 24), versions: strList(m.versions, 200, 24),
+  };
+}
+
+function applyOps(data, ops, by, now) {
+  const log = text => data.log.push({ at: now, by, text: str(text, 200) });
+  for (const op of (Array.isArray(ops) ? ops : []).slice(0, 100)) {
+    if (!op || typeof op !== "object") continue;
+    if (op.op === "add") {
+      const m = cleanMod(op.mod);
+      if (!m || data.mods.some(x => x.key === m.key) || data.mods.length >= MAX_MODS) continue;
+      data.mods.push({ ...m, by, at: now });
+      log(`added ${m.title}`);
+    } else if (op.op === "remove") {
+      const i = data.mods.findIndex(x => x.key === op.key);
+      if (i < 0) continue;
+      log(`removed ${data.mods[i].title}`);
+      data.mods.splice(i, 1);
+    } else if (op.op === "meta") {
+      for (const k of ["name", "version", "loader"]) {
+        if (op[k] === undefined) continue;
+        const v = str(op[k], k === "name" ? 80 : 24);
+        if (k === "name" && !v) continue;
+        if (data[k] !== v) { data[k] = v; log(`set ${k === "name" ? "the name" : k === "version" ? "Minecraft version" : "loader"} to ${v || "any"}`); }
+      }
+    }
+  }
+  data.log = data.log.slice(-MAX_LOG);
+}
+
+async function readPack(db, id) {
+  const row = await db.prepare("SELECT version, data FROM packs WHERE id = ?").bind(id).first();
+  return row ? { version: row.version, data: JSON.parse(row.data) } : null;
+}
+
+async function online(db, id, now) {
+  const { results } = await db.prepare("SELECT sid, who FROM presence WHERE pack = ? AND seen > ?").bind(id, now - ONLINE_MS).all();
+  return results.map(r => ({ sid: r.sid, who: r.who }));
+}
+
+async function packs(request, db, path) {
+  await ensureTables(db);
+  const url = new URL(request.url);
+  const now = Date.now();
+  const parts = path.split("/").filter(Boolean); // ["packs", id?, "ops"?]
+
+  if (request.method === "POST" && parts.length === 1) {
+    const body = JSON.parse(await request.text() || "{}");
+    const by = str(body.by, 32) || "Someone";
+    const data = { name: str(body.name, 80) || "Our modpack", version: str(body.version, 24), loader: str(body.loader, 24), created: now, mods: [], log: [] };
+    data.log.push({ at: now, by, text: "started the pack" });
+    const id = newId();
+    await db.prepare("INSERT INTO packs (id, version, data, updated) VALUES (?, 1, ?, ?)").bind(id, JSON.stringify(data), now).run();
+    return json({ id, version: 1, data, online: [] });
+  }
+
+  const id = parts[1];
+  if (!id || !/^[A-Za-z0-9]{6,32}$/.test(id)) return json({ error: "bad_id" }, 400);
+
+  if (request.method === "GET" && parts.length === 2) {
+    const sid = str(url.searchParams.get("sid"), 40), who = str(url.searchParams.get("who"), 32);
+    if (sid && who) {
+      await db.prepare("INSERT INTO presence (pack, sid, who, seen) VALUES (?, ?, ?, ?) ON CONFLICT(pack, sid) DO UPDATE SET who = excluded.who, seen = excluded.seen")
+        .bind(id, sid, who, now).run();
+    }
+    const known = Number(url.searchParams.get("v"));
+    const row = await db.prepare("SELECT version FROM packs WHERE id = ?").bind(id).first();
+    if (!row) return json({ error: "not_found" }, 404);
+    const people = await online(db, id, now);
+    if (known === row.version) return json({ same: true, version: row.version, online: people });
+    const pack = await readPack(db, id);
+    return json({ ...pack, online: people });
+  }
+
+  if (request.method === "POST" && parts.length === 3 && parts[2] === "ops") {
+    const body = JSON.parse(await request.text() || "{}");
+    const by = str(body.by, 32) || "Someone";
+    // Apply on top of the latest version; if someone else saved in between, re-read and retry.
+    for (let attempt = 0; attempt < 30; attempt++) {
+      if (attempt) await new Promise(r => setTimeout(r, 5 + Math.random() * 20 * Math.min(attempt, 5)));
+      const pack = await readPack(db, id);
+      if (!pack) return json({ error: "not_found" }, 404);
+      applyOps(pack.data, body.ops, by, now);
+      const saved = JSON.stringify(pack.data);
+      if (saved.length > 900000) return json({ error: "too_big", message: "This pack is too big to save." }, 413);
+      const res = await db.prepare("UPDATE packs SET version = version + 1, data = ?, updated = ? WHERE id = ? AND version = ?")
+        .bind(saved, now, id, pack.version).run();
+      if (res.meta.changes === 1) return json({ version: pack.version + 1, data: pack.data, online: await online(db, id, now) });
+    }
+    return json({ error: "busy", message: "Too many changes at once. Try again." }, 409);
+  }
+
+  return json({ error: "not_found" }, 404);
 }
