@@ -1,0 +1,2036 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Packfinder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: sticky top bar, filter column on the left, result grid on the right; stacks below 860px. */
+:root {
+  --bg: #e9ece6;
+  --surface: #f7f8f4;
+  --sunk: #dfe3db;
+  --ink: #18201a;
+  --muted: #5a665d;
+  --line: #cfd5cb;
+  --accent: #2e7a3b;
+  --accent-ink: #ffffff;
+  --accent-soft: #d3e6d2;
+  --mr: #10994c;
+  --cf: #cf5223;
+  --ftb: #b8322c;
+  --tech: #2a6fb5;
+  --hangar: #1c56d6;
+  --spigot: #c27400;
+  --warn: #9a6200;
+  --danger: #b3261e;
+  --font-display: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --radius: 6px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111513; --surface: #181d1a; --sunk: #0d100e; --ink: #e2e8e0; --muted: #93a197;
+    --line: #2a322c; --accent: #5cbf69; --accent-ink: #0b120c; --accent-soft: #1e3322;
+    --mr: #36d27c; --cf: #f07a45; --warn: #e0a640; --danger: #f2867e; color-scheme: dark;
+    --ftb: #f0675f; --tech: #6aaef0; --hangar: #7aa2ff; --spigot: #f2a93b;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111513; --surface: #181d1a; --sunk: #0d100e; --ink: #e2e8e0; --muted: #93a197;
+  --line: #2a322c; --accent: #5cbf69; --accent-ink: #0b120c; --accent-soft: #1e3322;
+  --mr: #36d27c; --cf: #f07a45; --warn: #e0a640; --danger: #f2867e; color-scheme: dark;
+    --ftb: #f0675f; --tech: #6aaef0; --hangar: #7aa2ff; --spigot: #f2a93b;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.5 var(--font-body); }
+button, input, select { font: inherit; color: inherit; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.top {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 10;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px;
+  padding: 12px 20px; background: var(--surface); border-bottom: 1px solid var(--line);
+}
+.brand { display: flex; align-items: center; gap: 10px; font: 700 1.35rem/1 var(--font-display); letter-spacing: .01em; margin-right: auto; }
+.brand-mark { width: 22px; height: 22px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+.brand-mark i { background: var(--accent); border-radius: 1px; }
+.brand-mark i:nth-child(2), .brand-mark i:nth-child(4), .brand-mark i:nth-child(9) { opacity: .45; }
+.brand small { font: 500 .72rem var(--font-mono); color: var(--muted); letter-spacing: .04em; text-transform: uppercase; }
+
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+.dot.mr { background: var(--mr); } .dot.cf { background: var(--cf); } .dot.ftb { background: var(--ftb); }
+.dot.tech { background: var(--tech); } .dot.hangar { background: var(--hangar); } .dot.spigot { background: var(--spigot); }
+
+.dd { position: relative; }
+.dd > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+.dd > summary::-webkit-details-marker { display: none; }
+.dd > summary::after { content: "▾"; color: var(--muted); margin-left: auto; padding-left: 6px; }
+.dd > summary .dots { display: inline-flex; gap: 3px; }
+.dd-sum-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.dd-panel { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; width: max(100%, 260px); max-width: calc(100vw - 32px); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 10px 28px rgb(0 0 0 / .2); padding: 6px; display: flex; flex-direction: column; gap: 4px; }
+.dd-panel.right { left: auto; right: 0; width: 320px; }
+.dd-scroll { max-height: 280px; overflow-y: auto; display: flex; flex-direction: column; }
+.dd-opt { display: flex; align-items: center; gap: 9px; padding: 6px 8px; border-radius: 4px; cursor: pointer; font-size: .9rem; }
+.dd-opt:hover { background: var(--sunk); }
+.dd-opt input { accent-color: var(--accent); margin: 0; }
+.dd-opt small { color: var(--muted); margin-left: auto; font-size: .74rem; text-align: right; }
+.dd-opt.off { opacity: .55; }
+.dd-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 4px 2px; border-top: 1px solid var(--line); }
+.dd-foot .btn { padding: 3px 10px; font-size: .8rem; }
+
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: var(--radius); padding: 7px 14px; cursor: pointer; font-weight: 500; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.ghost { background: transparent; }
+.btn[disabled] { opacity: .5; cursor: not-allowed; }
+
+.layout { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 24px; padding: 20px; max-width: 1500px; margin: 0 auto; align-items: start; }
+@media (max-width: 860px) { .layout { grid-template-columns: minmax(0, 1fr); padding: 16px; gap: 16px; } }
+
+.filters { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.filters > summary { list-style: none; cursor: pointer; padding: 12px 16px; font: 600 1rem var(--font-display); display: flex; justify-content: space-between; align-items: center; }
+.filters > summary::-webkit-details-marker { display: none; }
+.filters > summary::after { content: "▾"; color: var(--muted); }
+.filters[open] > summary::after { content: "▴"; }
+@media (min-width: 861px) { .filters { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 76px); max-height: calc(100vh - 96px); overflow-y: auto; } }
+.filters form { display: flex; flex-direction: column; gap: 18px; padding: 4px 16px 18px; }
+.group { display: flex; flex-direction: column; gap: 8px; }
+.group-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.label { font: 500 .72rem var(--font-mono); text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
+.hint { font-size: .8rem; color: var(--muted); margin: 0; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.field { width: 100%; padding: 7px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); min-width: 0; }
+.field:focus { border-color: var(--accent); outline: none; }
+.check { display: flex; align-items: center; gap: 8px; font-size: .9rem; cursor: pointer; }
+.check input { accent-color: var(--accent); }
+.feature { border: 1px solid var(--accent); background: var(--accent-soft); border-radius: var(--radius); padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.feature .label { color: var(--accent); }
+.mini-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+.mini-seg button { border: 0; background: var(--surface); padding: 1px 8px; font: 500 .72rem var(--font-mono); cursor: pointer; }
+.mini-seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+
+.picker { position: relative; }
+.pick-list { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 20; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 10px 28px rgb(0 0 0 / .18); max-height: 320px; overflow-y: auto; padding: 4px; }
+.pick-item { display: flex; align-items: center; gap: 9px; width: 100%; border: 0; background: transparent; text-align: left; padding: 6px 8px; border-radius: 4px; cursor: pointer; }
+.pick-item:hover, .pick-item:focus-visible { background: var(--sunk); }
+.pick-item img, .pick-item .noimg { width: 26px; height: 26px; border-radius: 4px; flex: none; object-fit: cover; background: var(--sunk); }
+.pick-item span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+.pick-item em { font: .7rem var(--font-mono); color: var(--muted); font-style: normal; }
+.pick-empty { padding: 8px; color: var(--muted); font-size: .85rem; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 8px; border-radius: 4px; background: var(--surface); border: 1px solid var(--line); font-size: .85rem; max-width: 100%; }
+.chip.ex { border-style: dashed; }
+.chip .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip .links { display: inline-flex; gap: 3px; }
+.chip .links b { font: 600 .6rem var(--font-mono); padding: 0 3px; border-radius: 2px; color: var(--surface); }
+.chip .links b.mr { background: var(--mr); } .chip .links b.cf { background: var(--cf); }
+.chip .links b.off { background: transparent; color: var(--muted); text-decoration: line-through; }
+.chip .links b.wait { background: var(--line); color: var(--muted); }
+.chip button { border: 0; background: transparent; cursor: pointer; padding: 0 4px; color: var(--muted); font-size: 1rem; line-height: 1; }
+.chip button:hover { color: var(--danger); }
+
+.cats { display: flex; flex-wrap: wrap; gap: 5px; }
+.cat { border: 1px solid var(--line); background: transparent; border-radius: 4px; padding: 2px 8px; font-size: .8rem; cursor: pointer; text-transform: capitalize; }
+.cat[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+.submit-row { display: flex; gap: 8px; position: sticky; bottom: 0; background: var(--surface); padding-top: 8px; }
+.submit-row .btn.primary { flex: 1; }
+
+.results { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
+.status { font: .85rem var(--font-mono); color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; min-width: 0; }
+.status strong { color: var(--ink); font-weight: 500; }
+.status .src { display: inline-flex; align-items: center; gap: 6px; }
+.spin { width: 12px; height: 12px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; display: inline-block; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.notes { display: flex; flex-direction: column; gap: 6px; }
+.note { border-left: 3px solid var(--warn); background: var(--surface); padding: 8px 12px; font-size: .88rem; border-radius: 0 var(--radius) var(--radius) 0; }
+.note.err { border-left-color: var(--danger); }
+.suggest { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: .88rem; color: var(--muted); }
+.suggest button { border: 1px dashed var(--accent); background: transparent; color: var(--accent); border-radius: 4px; padding: 3px 10px; cursor: pointer; font-size: .85rem; }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.card-head { display: flex; gap: 12px; min-width: 0; }
+.card-head img, .card-head .noimg { width: 56px; height: 56px; border-radius: 6px; object-fit: cover; flex: none; background: var(--sunk); image-rendering: auto; }
+.card-title { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.card-title a { font: 600 1.05rem/1.25 var(--font-display); text-decoration: none; overflow-wrap: anywhere; }
+.card-title a:hover { text-decoration: underline; }
+.by { font-size: .82rem; color: var(--muted); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.src-tag { font: 600 .62rem var(--font-mono); text-transform: uppercase; letter-spacing: .06em; padding: 1px 5px; border-radius: 3px; color: var(--surface); }
+.src-tag.modrinth { background: var(--mr); } .src-tag.curseforge { background: var(--cf); } .src-tag.ftb { background: var(--ftb); }
+.src-tag.technic { background: var(--tech); } .src-tag.hangar { background: var(--hangar); } .src-tag.spigot { background: var(--spigot); }
+.summary { margin: 0; font-size: .9rem; color: var(--ink); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.stats { display: flex; flex-wrap: wrap; gap: 4px 14px; font: .8rem var(--font-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.stats b { color: var(--ink); font-weight: 500; }
+.tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.tag { font-size: .74rem; padding: 1px 7px; border-radius: 3px; background: var(--sunk); color: var(--muted); text-transform: capitalize; }
+.tag.loader { background: transparent; border: 1px solid var(--line); }
+.tag.hit { background: var(--accent-soft); color: var(--accent); font-weight: 600; text-transform: none; }
+.card-foot { display: flex; gap: 8px; margin-top: auto; flex-wrap: wrap; }
+.card-foot .btn { padding: 4px 10px; font-size: .82rem; }
+
+.empty { background: var(--surface); border: 1px dashed var(--line); border-radius: var(--radius); padding: 28px; text-align: center; color: var(--muted); }
+.more-row { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+
+dialog { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); padding: 0; width: min(640px, calc(100vw - 32px)); max-height: min(80vh, 760px); }
+dialog::backdrop { background: rgb(0 0 0 / .45); }
+.dlg { display: flex; flex-direction: column; max-height: min(80vh, 760px); }
+.dlg-head { padding: 14px 18px; border-bottom: 1px solid var(--line); display: flex; gap: 12px; align-items: center; justify-content: space-between; }
+.dlg-head h2 { margin: 0; font: 600 1.15rem var(--font-display); overflow-wrap: anywhere; }
+.dlg-body { padding: 14px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.modrow { display: flex; align-items: center; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: .9rem; min-width: 0; }
+.modrow img, .modrow .noimg { width: 24px; height: 24px; border-radius: 4px; flex: none; background: var(--sunk); object-fit: cover; }
+.modrow a { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; }
+.modrow a:hover { text-decoration: underline; }
+.modrow em { font: .72rem var(--font-mono); color: var(--muted); font-style: normal; }
+.modrow.hit a { color: var(--accent); font-weight: 600; }
+.modrow button { border: 1px solid var(--line); background: transparent; border-radius: 4px; font-size: .72rem; padding: 1px 6px; cursor: pointer; color: var(--muted); white-space: nowrap; }
+.modrow button:hover { color: var(--accent); border-color: var(--accent); }
+code { font-family: var(--font-mono); font-size: .85em; background: var(--sunk); padding: 1px 4px; border-radius: 3px; }
+
+.pack { background: var(--surface); border: 1px solid var(--accent); border-radius: var(--radius); }
+.pack > summary { list-style: none; cursor: pointer; padding: 12px 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.pack > summary::-webkit-details-marker { display: none; }
+.pack-title { font: 600 1.1rem var(--font-display); display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pack-title .eyebrow { font: 500 .66rem var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); border: 1px solid var(--accent); border-radius: 3px; padding: 0 5px; }
+.pack-title .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pack-sub { font: .8rem var(--font-mono); color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+.people { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-left: auto; }
+.person { display: inline-flex; align-items: center; gap: 5px; font-size: .78rem; background: var(--sunk); border-radius: 999px; padding: 1px 9px 1px 6px; }
+.person::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.pack-body { border-top: 1px solid var(--line); padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 12px; }
+.pack-controls { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+@media (max-width: 700px) { .pack-controls { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.pack-controls label { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pack-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.pack-actions .btn { padding: 5px 12px; font-size: .85rem; }
+.pack-mods { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 6px; }
+.pmod { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; background: var(--bg); }
+.pmod img, .pmod .noimg { width: 28px; height: 28px; border-radius: 4px; flex: none; object-fit: cover; background: var(--sunk); }
+.pmod-main { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+.pmod-main a { font-weight: 600; font-size: .88rem; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pmod-main a:hover { text-decoration: underline; }
+.pmod-main small { font-size: .72rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pmod .warn { font: 600 .66rem var(--font-mono); color: var(--warn); border: 1px solid var(--warn); border-radius: 3px; padding: 0 4px; white-space: nowrap; }
+.pmod button { border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 1.05rem; padding: 0 4px; }
+.pmod button:hover { color: var(--danger); }
+.pack-log { font-size: .8rem; color: var(--muted); }
+.pack-log summary { cursor: pointer; }
+.pack-log ol { margin: 6px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 2px; }
+.btn.in-pack { border-color: var(--accent); color: var(--accent); }
+.invite { display: flex; gap: 6px; }
+.invite input { flex: 1; min-width: 0; font: .8rem var(--font-mono); }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+    Packfinder <small>Minecraft mod search</small>
+  </div>
+  <details class="dd" id="sites-dd">
+    <summary class="btn" id="sites-sum" aria-label="Sites to search"><span class="dots" id="sites-dots"></span><span class="dd-sum-text" id="sites-text">Modrinth</span></summary>
+    <div class="dd-panel right">
+      <div class="dd-scroll" id="sites-list"></div>
+      <div class="dd-foot"><span class="hint">Changes apply on the next search</span><button type="button" class="btn primary" id="sites-go">Search</button></div>
+    </div>
+  </details>
+  <button type="button" class="btn" id="open-team">Team pack</button>
+  <button type="button" class="btn ghost" id="open-settings">CurseForge key</button>
+</header>
+
+<main class="layout">
+  <details class="filters" id="filters" open>
+    <summary>Filters</summary>
+    <form id="search-form" autocomplete="off">
+      <div class="group">
+        <label class="label" for="q">Search</label>
+        <input class="field" id="q" type="search" placeholder="Name or keywords">
+      </div>
+
+      <div class="group">
+        <label class="label" for="type">Looking for</label>
+        <select class="field" id="type">
+          <option value="modpack" selected>Modpacks</option>
+          <option value="mod">Mods</option>
+          <option value="shader">Shaders</option>
+          <option value="resourcepack">Resource packs</option>
+          <option value="datapack">Data packs</option>
+          <option value="plugin">Plugins</option>
+        </select>
+      </div>
+
+      <div class="feature">
+        <div class="group">
+          <div class="group-head">
+            <span class="label" id="inc-label">Must contain</span>
+            <span class="mini-seg" role="group" aria-label="How to match">
+              <button type="button" data-match="all" aria-pressed="true">ALL</button>
+              <button type="button" data-match="any" aria-pressed="false">ANY</button>
+            </span>
+          </div>
+          <div class="picker">
+            <input class="field" id="inc-input" type="search" placeholder="Add a mod, e.g. Create" aria-labelledby="inc-label">
+            <div class="pick-list" id="inc-list" hidden></div>
+          </div>
+          <div class="chips" id="inc-chips"></div>
+        </div>
+        <div class="group">
+          <span class="label" id="exc-label">Must not contain</span>
+          <div class="picker">
+            <input class="field" id="exc-input" type="search" placeholder="Add a mod, e.g. OptiFine" aria-labelledby="exc-label">
+            <div class="pick-list" id="exc-list" hidden></div>
+          </div>
+          <div class="chips" id="exc-chips"></div>
+        </div>
+        <div class="group">
+          <span class="label">Number of mods</span>
+          <div class="row2">
+            <input class="field" id="min-mods" type="number" min="0" placeholder="Min" aria-label="Minimum number of mods">
+            <input class="field" id="max-mods" type="number" min="0" placeholder="Max" aria-label="Maximum number of mods">
+          </div>
+        </div>
+        <p class="hint">Checks each result's newest version for these mods. For mods, this means dependencies.</p>
+      </div>
+
+      <div class="group">
+        <span class="label">Minecraft</span>
+        <div class="row2">
+          <details class="dd" id="ver-dd">
+            <summary class="field" aria-label="Game versions"><span class="dd-sum-text" id="ver-text">Any version</span></summary>
+            <div class="dd-panel">
+              <input class="field" id="ver-filter" type="search" placeholder="Find a version" aria-label="Find a version">
+              <div class="dd-scroll" id="ver-list"></div>
+              <div class="dd-foot"><span class="hint" id="ver-count">Pick one or more</span><button type="button" class="btn" id="ver-clear">Clear</button></div>
+            </div>
+          </details>
+          <select class="field" id="loader" aria-label="Mod loader">
+            <option value="">Any loader</option>
+            <option value="fabric">Fabric</option>
+            <option value="forge">Forge</option>
+            <option value="neoforge">NeoForge</option>
+            <option value="quilt">Quilt</option>
+          </select>
+        </div>
+        <label class="check"><input type="checkbox" id="snapshots"> Show snapshot versions</label>
+        <p class="hint">Pick several versions to find results for any of them.</p>
+      </div>
+
+      <div class="group">
+        <span class="label">Categories <span style="text-transform:none;letter-spacing:0">(Modrinth, all must match)</span></span>
+        <div class="cats" id="cats"><span class="hint">Loading…</span></div>
+      </div>
+
+      <div class="group">
+        <label class="label" for="env">Where it runs <span style="text-transform:none;letter-spacing:0">(Modrinth)</span></label>
+        <select class="field" id="env">
+          <option value="">Anywhere</option>
+          <option value="server">Works on a server</option>
+          <option value="client-only">Client-side only</option>
+          <option value="server-only">Server-side only</option>
+        </select>
+      </div>
+
+      <div class="group">
+        <span class="label">Downloads</span>
+        <div class="row2">
+          <input class="field" id="min-dl" type="number" min="0" placeholder="At least" aria-label="Minimum downloads">
+          <input class="field" id="max-dl" type="number" min="0" placeholder="At most" aria-label="Maximum downloads">
+        </div>
+        <p class="hint">Set "At most" to find hidden gems.</p>
+      </div>
+
+      <div class="group">
+        <label class="label" for="updated">Last updated</label>
+        <select class="field" id="updated">
+          <option value="">Any time</option>
+          <option value="30">Within 30 days</option>
+          <option value="90">Within 3 months</option>
+          <option value="180">Within 6 months</option>
+          <option value="365">Within a year</option>
+          <option value="730">Within 2 years</option>
+        </select>
+      </div>
+
+      <div class="group">
+        <label class="label" for="nowords">Hide if name or summary has</label>
+        <input class="field" id="nowords" type="text" placeholder="e.g. skyblock, rpg">
+      </div>
+
+      <label class="check"><input type="checkbox" id="oss"> Open source only (Modrinth)</label>
+
+      <div class="group">
+        <div class="row2">
+          <div class="group">
+            <label class="label" for="sort">Search order</label>
+            <select class="field" id="sort">
+              <option value="relevance">Relevance</option>
+              <option value="downloads" selected>Downloads</option>
+              <option value="follows">Follows</option>
+              <option value="newest">Newest</option>
+              <option value="updated">Recently updated</option>
+            </select>
+          </div>
+          <div class="group">
+            <label class="label" for="depth">Check up to</label>
+            <select class="field" id="depth">
+              <option value="100">100 per site</option>
+              <option value="300" selected>300 per site</option>
+              <option value="600">600 per site</option>
+              <option value="1000">1,000 per site</option>
+              <option value="2000">2,000 per site</option>
+              <option value="5000">5,000 per site</option>
+              <option value="10000">10,000 per site</option>
+              <option value="all">Everything</option>
+            </select>
+          </div>
+        </div>
+        <p class="hint">The sites can't search by mod list, so Packfinder checks this many results and keeps the ones that fit. CurseForge only lets it reach 20,000 results per search; narrow by version or loader to cover more.</p>
+      </div>
+
+      <div class="submit-row">
+        <button type="submit" class="btn primary" id="go">Search</button>
+        <button type="button" class="btn" id="reset">Reset</button>
+      </div>
+    </form>
+  </details>
+
+  <section class="results" aria-live="polite">
+    <details class="pack" id="pack" open hidden>
+      <summary>
+        <span class="pack-title"><span class="eyebrow">Team pack</span><span class="nm" id="pack-name-h">Our modpack</span></span>
+        <span class="pack-sub" id="pack-sub"></span>
+        <span class="people" id="pack-people"></span>
+      </summary>
+      <div class="pack-body">
+        <div class="pack-controls">
+          <label><span class="label">Pack name</span><input class="field" id="pack-name" maxlength="80"></label>
+          <label><span class="label">Minecraft</span><select class="field" id="pack-version"></select></label>
+          <label><span class="label">Loader</span><select class="field" id="pack-loader">
+            <option value="">Any</option><option value="fabric">Fabric</option><option value="forge">Forge</option><option value="neoforge">NeoForge</option><option value="quilt">Quilt</option>
+          </select></label>
+          <label><span class="label">You're shown as</span><input class="field" id="pack-me" maxlength="32"></label>
+        </div>
+        <div class="invite">
+          <input class="field" id="pack-link" readonly aria-label="Invite link">
+          <button type="button" class="btn primary" id="pack-copy">Copy invite link</button>
+        </div>
+        <div class="pack-actions">
+          <button type="button" class="btn" id="pack-search">Find mods for this pack</button>
+          <button type="button" class="btn" id="pack-list">Copy mod list</button>
+          <button type="button" class="btn ghost" id="pack-leave">Leave pack</button>
+        </div>
+        <div class="pack-sub" id="pack-status"></div>
+        <input class="field" id="pack-filter" type="search" placeholder="Filter this pack's mods" aria-label="Filter this pack's mods" hidden>
+        <div class="pack-mods" id="pack-mods"></div>
+        <details class="pack-log"><summary>Recent changes</summary><ol id="pack-log"></ol></details>
+      </div>
+    </details>
+    <div class="bar">
+      <div class="status" id="status"></div>
+      <label class="check" style="font-size:.85rem">Show by
+        <select class="field" id="view-sort" style="width:auto;padding:4px 8px">
+          <option value="">Search order</option>
+          <option value="downloads">Downloads</option>
+          <option value="updated">Recently updated</option>
+          <option value="newest">Newest</option>
+          <option value="mods-desc">Most mods</option>
+          <option value="mods-asc">Fewest mods</option>
+          <option value="name">Name</option>
+        </select>
+      </label>
+    </div>
+    <div class="suggest" id="suggest">Try:
+      <button type="button" data-try="create">Packs with Create</button>
+      <button type="button" data-try="sodium,iris">Packs with Sodium + Iris</button>
+      <button type="button" data-try="farmers-delight">Packs with Farmer's Delight</button>
+      <button type="button" data-try="!create" data-loader="fabric">Fabric packs without Create</button>
+    </div>
+    <div class="notes" id="notes"></div>
+    <div class="grid" id="grid"></div>
+    <div class="more-row"><button type="button" class="btn" id="show-more" hidden>Show more matches</button></div>
+    <div class="more-row" id="more-row" hidden>
+      <button type="button" class="btn" id="more">Check more results</button>
+      <button type="button" class="btn ghost" id="stop" hidden>Stop</button>
+    </div>
+  </section>
+</main>
+
+<dialog id="settings">
+  <form method="dialog" class="dlg" id="settings-form">
+    <div class="dlg-head"><h2>CurseForge settings</h2><button class="btn ghost" value="cancel" formnovalidate>Close</button></div>
+    <div class="dlg-body">
+      <p class="hint" style="font-size:.9rem;color:var(--ink)">CurseForge requires a key for every request. Get a free one at <a href="https://console.curseforge.com/" target="_blank" rel="noopener">console.curseforge.com</a>, then paste it here.</p>
+      <input class="field" id="cf-key" type="text" placeholder="$2a$10$…" aria-label="CurseForge API key" autocomplete="off" spellcheck="false" data-lpignore="true" data-1p-ignore style="font-family:var(--font-mono);font-size:.85rem">
+      <p class="hint" id="key-status" aria-live="polite"></p>
+      <p class="hint">The key is saved in this browser only and sent only to api.curseforge.com.</p>
+      <label class="label" for="cf-proxy" style="margin-top:6px">Download relay (for "Must contain" on CurseForge)</label>
+      <p class="hint" style="font-size:.9rem;color:var(--ink)">CurseForge blocks web pages from reading the mod list inside modpack files. A free Cloudflare Worker can relay it. Paste your Worker's address here, e.g. <code>https://packfinder-relay.yourname.workers.dev</code>. Leave it empty to skip.</p>
+      <input class="field" id="cf-proxy" type="url" placeholder="https://….workers.dev" autocomplete="off" spellcheck="false" aria-label="Download relay address" style="font-family:var(--font-mono);font-size:.85rem">
+      <div style="display:flex;gap:8px">
+        <button class="btn primary" value="save" id="save-key">Save key</button>
+        <button class="btn" id="test-key" type="button">Test key</button>
+        <button class="btn" value="clear" id="clear-key" type="button">Remove key</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="team">
+  <form method="dialog" class="dlg" id="team-form">
+    <div class="dlg-head"><h2>Make a modpack together</h2><button class="btn ghost" value="cancel" formnovalidate>Close</button></div>
+    <div class="dlg-body">
+      <p class="hint" style="font-size:.9rem;color:var(--ink)">Start a pack, send the invite link to your friends, and add mods from your searches. Everyone with the link sees changes within a few seconds and can add or remove mods.</p>
+      <div class="note err" id="team-needs-relay" hidden>Team packs are stored by your relay. Add your relay address under "CurseForge key" first, and give the Worker a D1 database (see the setup steps).</div>
+      <div class="row2">
+        <label class="group"><span class="label">Pack name</span><input class="field" id="team-name" maxlength="80" placeholder="Create Skies"></label>
+        <label class="group"><span class="label">Your name</span><input class="field" id="team-me" maxlength="32" placeholder="Steve"></label>
+      </div>
+      <div class="row2">
+        <label class="group"><span class="label">Minecraft</span><select class="field" id="team-version"></select></label>
+        <label class="group"><span class="label">Loader</span><select class="field" id="team-loader">
+          <option value="">Any</option><option value="fabric">Fabric</option><option value="forge">Forge</option><option value="neoforge">NeoForge</option><option value="quilt">Quilt</option>
+        </select></label>
+      </div>
+      <button class="btn primary" value="start" id="team-start">Start pack</button>
+      <span class="label" style="margin-top:8px">Or join one</span>
+      <div class="invite"><input class="field" id="team-join-link" placeholder="Paste an invite link" aria-label="Invite link"><button class="btn" value="join" id="team-join">Join</button></div>
+      <p class="hint" id="team-msg" aria-live="polite"></p>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="modlist">
+  <div class="dlg">
+    <div class="dlg-head"><h2 id="ml-title">Mods</h2><button class="btn ghost" id="ml-close" type="button">Close</button></div>
+    <div class="dlg-body">
+      <div class="invite"><input class="field" id="ml-filter" type="search" placeholder="Filter this list" aria-label="Filter mod list"><button type="button" class="btn" id="ml-add-all" hidden>Add all to team pack</button></div>
+      <div class="hint" id="ml-meta"></div>
+      <div id="ml-body"></div>
+    </div>
+  </div>
+</dialog>
+
+<script>
+"use strict";
+const MR_API = "https://api.modrinth.com/v2";
+const CF_API = "https://api.curseforge.com/v1";
+const CF_GAME = 432;
+const CF_CLASS = { mod: 6, modpack: 4471, resourcepack: 12, shader: 6552, datapack: 6945, plugin: 5 };
+const CF_LOADER = { forge: 1, fabric: 4, quilt: 5, neoforge: 6 };
+const CF_LOADER_NAME = { 1: "forge", 2: "cauldron", 3: "liteloader", 4: "fabric", 5: "quilt", 6: "neoforge" };
+const CF_SORT = { relevance: 2, downloads: 6, follows: 12, newest: 11, updated: 3 };
+const LOADERS = new Set(["forge", "fabric", "quilt", "neoforge", "liteloader", "rift", "modloader", "bukkit", "paper", "spigot", "purpur", "folia", "sponge", "velocity", "bungeecord", "waterfall", "iris", "optifine", "canvas", "vanilla", "minecraft", "datapack", "babric", "bta-babric", "java-agent", "legacy-fabric", "nilloader", "ornithe", "geyser"]);
+const ALL_TYPES = ["modpack", "mod", "shader", "resourcepack", "datapack", "plugin"];
+const SITES = {
+  modrinth:   { name: "Modrinth", dot: "mr", types: ALL_TYPES, page: 100, conc: 3 },
+  curseforge: { name: "CurseForge", dot: "cf", types: ALL_TYPES, page: 50, conc: 4, needsKey: true },
+  ftb:        { name: "Feed The Beast", dot: "ftb", types: ["modpack"], page: 25, conc: 2 },
+  technic:    { name: "Technic", dot: "tech", types: ["modpack"], page: 20, conc: 2 },
+  hangar:     { name: "Hangar (Paper)", dot: "hangar", types: ["plugin"], page: 25, conc: 3 },
+  spigot:     { name: "SpigotMC", dot: "spigot", types: ["plugin"], page: 100, conc: 1 },
+};
+const SITE_HINT = { curseforge: "needs API key", ftb: "modpacks only", technic: "modpacks, by name only", hangar: "plugins only", spigot: "plugins only" };
+const siteName = id => SITES[id]?.name || id;
+function loadSites() {
+  try {
+    const saved = JSON.parse(store.get("pf.sites") || "null");
+    if (Array.isArray(saved) && saved.some(x => SITES[x])) return new Set(saved.filter(x => SITES[x]));
+  } catch {}
+  const old = store.get("pf.source");
+  return new Set(old === "both" ? ["modrinth", "curseforge"] : old === "curseforge" ? ["curseforge"] : ["modrinth"]);
+}
+const FALLBACK_VERSIONS = ["1.21.4", "1.21.1", "1.21", "1.20.6", "1.20.4", "1.20.1", "1.19.4", "1.19.2", "1.18.2", "1.17.1", "1.16.5", "1.12.2", "1.7.10"];
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} },
+};
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const nf = new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 });
+const nfull = new Intl.NumberFormat();
+const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+function ago(d) {
+  const s = (d - Date.now()) / 1000, a = Math.abs(s);
+  if (a < 3600) return rtf.format(Math.round(s / 60), "minute");
+  if (a < 86400) return rtf.format(Math.round(s / 3600), "hour");
+  if (a < 86400 * 30) return rtf.format(Math.round(s / 86400), "day");
+  if (a < 86400 * 365) return rtf.format(Math.round(s / (86400 * 30)), "month");
+  return rtf.format(Math.round(s / (86400 * 365)), "year");
+}
+const sleep = (ms, signal) => new Promise((res, rej) => {
+  const t = setTimeout(res, ms);
+  signal?.addEventListener("abort", () => { clearTimeout(t); rej(new DOMException("Aborted", "AbortError")); }, { once: true });
+});
+const chunk = (arr, n) => { const out = []; for (let i = 0; i < arr.length; i += n) out.push(arr.slice(i, i + n)); return out; };
+const isAbort = e => e && e.name === "AbortError";
+const noImg = '<span class="noimg" aria-hidden="true"></span>';
+const img = (src, cls = "") => src ? `<img src="${esc(src)}" alt="" loading="lazy" class="${cls}">` : noImg;
+
+const state = {
+  sites: null,
+  pickedVersions: new Set(),
+  cfKey: store.get("pf.cfkey") || "",
+  proxy: store.get("pf.proxy") || "",
+  include: [], exclude: [], match: "all",
+  cats: new Set(),
+  results: [], seen: new Set(), showLimit: 120, f: null, scan: null, abort: null, running: false,
+  versionTags: [], categories: [],
+};
+state.sites = loadSites();
+
+/* ---------- API helpers ---------- */
+async function mr(path, params = {}, signal) {
+  const u = new URL(MR_API + path);
+  for (const [k, v] of Object.entries(params)) {
+    if (v === undefined || v === null || v === "") continue;
+    u.searchParams.set(k, typeof v === "string" ? v : JSON.stringify(v));
+  }
+  for (let attempt = 0; attempt < 5; attempt++) {
+    let r;
+    try { r = await fetch(u, { signal }); }
+    catch (e) { if (isAbort(e)) throw e; throw new Error("Couldn't reach Modrinth. Check your connection. If this page is on a free Neocities site, Neocities blocks it from contacting other websites."); }
+    if (r.status === 429) {
+      const wait = Number(r.headers.get("x-ratelimit-reset")) || 10;
+      note("Modrinth asked to slow down. Waiting " + wait + "s, then continuing.", "warn", "mr-rate");
+      await sleep(wait * 1000, signal);
+      clearNote("mr-rate");
+      continue;
+    }
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error("Modrinth returned an error (" + r.status + ").");
+    return r.json();
+  }
+  throw new Error("Modrinth kept rate-limiting. Wait a minute and search again.");
+}
+
+async function cf(path, { params = {}, body, signal } = {}) {
+  if (!state.cfKey) throw new Error("Add a CurseForge API key to search CurseForge.");
+  const u = new URL(CF_API + path);
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== "") u.searchParams.set(k, v);
+  for (let attempt = 0; attempt < 4; attempt++) {
+    let r;
+    try {
+      r = await fetch(u, {
+        method: body ? "POST" : "GET", signal,
+        headers: { "x-api-key": state.cfKey, "Accept": "application/json", ...(body ? { "Content-Type": "application/json" } : {}) },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+    } catch (e) {
+      if (isAbort(e)) throw e;
+      throw new Error("Couldn't reach CurseForge. Check your connection and key. Some browsers block CurseForge's API on pages opened from a file; if so, serve this page from a website (for example GitHub Pages).");
+    }
+    if (r.status === 401 || r.status === 403) throw new Error(`CurseForge refused the request (error ${r.status}). Open "CurseForge key" and press "Test key" to see why.`);
+    if (r.status === 429) { await sleep(4000 * (attempt + 1), signal); continue; }
+    if (!r.ok) throw new Error("CurseForge returned an error (" + r.status + ").");
+    return r.json();
+  }
+  throw new Error("CurseForge kept rate-limiting. Wait a minute and search again.");
+}
+
+/* ---------- Other sites ----------
+   These are tried directly first. If a site blocks web pages, the request is retried
+   through the download relay (a relay deployed from the newest cors-worker.js allows them). */
+const viaRelay = new Set();
+const relayUrl = u => state.proxy + "/?url=" + encodeURIComponent(u);
+async function getJSON(site, url, signal) {
+  const name = siteName(site);
+  for (let attempt = 0; attempt < 4; attempt++) {
+    let r;
+    try { r = await fetch(viaRelay.has(site) ? relayUrl(url) : url, { signal }); }
+    catch (e) {
+      if (isAbort(e)) throw e;
+      if (!viaRelay.has(site) && state.proxy) { viaRelay.add(site); attempt--; continue; }
+      throw new Error(state.proxy
+        ? `Couldn't reach ${name}, even through your relay. Make sure the relay runs the newest cors-worker.js.`
+        : `Couldn't reach ${name}. It may block web pages from searching it; setting up the download relay (under "CurseForge key") can fix this.`);
+    }
+    if (r.status === 429) { await sleep(4000 * (attempt + 1), signal); continue; }
+    if (r.status === 404) return null;
+    if (r.status === 403 && viaRelay.has(site)) throw new Error(`Your relay refused ${name}. Paste the newest cors-worker.js into the Worker and deploy it again.`);
+    if (!r.ok) throw new Error(`${name} returned an error (${r.status}).`);
+    return r.json();
+  }
+  throw new Error(`${name} kept rate-limiting. Wait a minute and search again.`);
+}
+const stripHtml = t => String(t || "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+const fromEpoch = n => (n ? new Date(n * 1000) : null);
+const slugify = t => String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+// Feed The Beast (modpacks.ch API). Its version data lists every mod with CurseForge ids.
+const FTB_API = "https://api.modpacks.ch/public/modpack";
+function fromFTB(p, order) {
+  const art = (p.art || []).find(a => a.type === "square") || (p.art || [])[0];
+  const versions = (p.versions || []).slice().sort((a, b) => (b.updated || 0) - (a.updated || 0));
+  const targets = versions.flatMap(v => v.targets || []);
+  return {
+    source: "ftb", key: "ftb:" + p.id, id: p.id, slug: slugify(p.name), title: p.name,
+    author: p.authors?.[0]?.name, summary: p.synopsis || stripHtml(p.description).slice(0, 300), icon: art?.url || null,
+    downloads: p.installs ?? p.plays ?? 0, follows: p.plays ?? 0, statLabel: "plays",
+    updated: fromEpoch(p.updated || versions[0]?.updated), created: fromEpoch(p.released),
+    loaders: [...new Set(targets.filter(t => t.type === "modloader").map(t => String(t.name).toLowerCase()))],
+    categories: (p.tags || []).map(t => t.name).filter(Boolean),
+    versions: [...new Set(targets.filter(t => t.type === "game" || t.name === "minecraft").map(t => t.version))],
+    url: `https://www.feed-the-beast.com/modpacks/${p.id}-${slugify(p.name)}`,
+    ftbVersion: versions[0]?.id, deps: null, matched: [], order,
+  };
+}
+async function attachFTBDeps(it, signal) {
+  if (!it.ftbVersion) return;
+  const key = `ftb:${it.id}/${it.ftbVersion}`;
+  const saved = await idb.getMany("mr", [key]);
+  let files = saved.get(key);
+  if (!files) {
+    const v = await getJSON("ftb", `${FTB_API}/${it.id}/${it.ftbVersion}`, signal);
+    files = (v?.files || []).filter(x => x.type === "mod" || /\.jar$/i.test(x.name || "")).map(x => ({ n: x.name, c: x.curseforge?.project || null }));
+    idb.putMany("mr", [[key, files]]);
+  }
+  it.deps = { kind: "ftb", list: files, count: files.length, modIds: new Set(files.map(x => x.c).filter(Boolean)), fileNames: files.map(x => String(x.n || "").toLowerCase()) };
+}
+async function ftbPage(s, f, offset, signal) {
+  if (!s.list) {
+    const r = f.q ? await getJSON("ftb", `${FTB_API}/search/100?term=${encodeURIComponent(f.q)}`, signal) : await getJSON("ftb", `${FTB_API}/all`, signal);
+    s.list = r?.packs || [];
+  }
+  const ids = s.list.slice(offset, offset + SITES.ftb.page);
+  const items = [];
+  await mapLimit(ids, 8, async id => {
+    try {
+      const p = await getJSON("ftb", `${FTB_API}/${id}`, signal);
+      if (p && p.name && p.status !== "error") items.push(fromFTB(p, offset + ids.indexOf(id)));
+    } catch (e) { if (isAbort(e)) throw e; }
+  });
+  if (f.needDeps) await mapLimit(items, 8, async it => { try { await attachFTBDeps(it, signal); } catch (e) { if (isAbort(e)) throw e; } });
+  return { items, total: s.list.length };
+}
+
+// Technic Platform: search by name only, no mod lists.
+const TECHNIC_API = "https://api.technicpack.net";
+function fromTechnic(p, d, order) {
+  d = d || {};
+  return {
+    source: "technic", key: "technic:" + p.slug, id: d.id || p.slug, slug: p.slug, title: d.displayName || p.name || p.slug,
+    author: d.user, summary: stripHtml(d.description).slice(0, 300), icon: d.icon?.url || p.iconUrl || d.logo?.url || null,
+    downloads: d.installs ?? d.downloads ?? d.runs ?? 0, follows: d.ratings ?? 0, statLabel: "ratings",
+    updated: null, created: null, loaders: [], categories: [], versions: d.minecraft ? [d.minecraft] : [],
+    url: d.platformUrl || p.url || `https://www.technicpack.net/modpack/${p.slug}`, deps: null, matched: [], order,
+  };
+}
+async function technicPage(s, f, offset, signal) {
+  if (!s.list) {
+    if (!f.q) { s.list = []; note("Technic can only be searched by name. Type something in Search to include Technic packs.", "warn", "technic-q"); }
+    else {
+      const r = await getJSON("technic", `${TECHNIC_API}/search?q=${encodeURIComponent(f.q)}&build=999`, signal);
+      s.list = (r?.modpacks || []).filter(p => p.slug);
+    }
+  }
+  const part = s.list.slice(offset, offset + SITES.technic.page);
+  const items = [];
+  await mapLimit(part, 6, async p => {
+    let d = null;
+    try { d = await getJSON("technic", `${TECHNIC_API}/modpack/${encodeURIComponent(p.slug)}?build=999`, signal); } catch (e) { if (isAbort(e)) throw e; }
+    items.push(fromTechnic(p, d, offset + part.indexOf(p)));
+  });
+  return { items, total: s.list.length };
+}
+
+// Hangar (PaperMC plugins).
+const HANGAR_API = "https://hangar.papermc.io/api/v1";
+const HANGAR_SORT = { relevance: "-downloads", downloads: "-downloads", follows: "-stars", newest: "-newest", updated: "-updated" };
+function fromHangar(p, order) {
+  const plats = p.supportedPlatforms || {};
+  const owner = p.namespace?.owner, slug = p.namespace?.slug || p.name;
+  return {
+    source: "hangar", key: "hangar:" + (p.id ?? `${owner}/${slug}`), id: p.id, slug, title: p.name, author: owner,
+    summary: p.description, icon: p.avatarUrl || null, downloads: p.stats?.downloads ?? 0, follows: p.stats?.stars ?? 0, statLabel: "stars",
+    updated: p.lastUpdated ? new Date(p.lastUpdated) : null, created: p.createdAt ? new Date(p.createdAt) : null,
+    loaders: Object.keys(plats).map(x => x.toLowerCase()), categories: p.category ? [String(p.category).replace(/_/g, " ")] : [],
+    versions: [...new Set(Object.values(plats).flat())], url: `https://hangar.papermc.io/${owner}/${slug}`, deps: null, matched: [], order,
+  };
+}
+async function hangarPage(s, f, offset, signal) {
+  const u = new URL(HANGAR_API + "/projects");
+  u.searchParams.set("limit", SITES.hangar.page);
+  u.searchParams.set("offset", offset);
+  u.searchParams.set("sort", HANGAR_SORT[f.sort] || "-downloads");
+  if (f.q) { u.searchParams.set("q", f.q); u.searchParams.set("query", f.q); }
+  if (f.versions.length === 1) { u.searchParams.set("platform", "PAPER"); u.searchParams.set("version", f.versions[0]); }
+  const r = await getJSON("hangar", u.href, signal);
+  const items = (r?.result || []).map((p, i) => fromHangar(p, offset + i));
+  return { items, total: r?.pagination?.count ?? offset + items.length };
+}
+
+// SpigotMC through the Spiget API. It doesn't report a total, so pages run until one comes back short.
+const SPIGET_API = "https://api.spiget.org/v2";
+const SPIGET_SORT = { relevance: "-downloads", downloads: "-downloads", follows: "-likes", newest: "-releaseDate", updated: "-updateDate" };
+function fromSpigot(p, order) {
+  return {
+    source: "spigot", key: "spigot:" + p.id, id: p.id, slug: String(p.id), title: p.name, author: "",
+    summary: p.tag, icon: p.icon?.url ? "https://www.spigotmc.org/" + p.icon.url : null,
+    downloads: p.downloads ?? 0, follows: p.likes ?? p.rating?.count ?? 0, statLabel: "likes",
+    updated: fromEpoch(p.updateDate), created: fromEpoch(p.releaseDate), loaders: [],
+    categories: p.premium ? ["premium"] : [], versions: p.testedVersions || [],
+    url: `https://www.spigotmc.org/resources/${p.id}/`, deps: null, matched: [], order,
+  };
+}
+async function spigotPage(s, f, offset, signal) {
+  const size = SITES.spigot.page, page = Math.floor(offset / size) + 1;
+  const fields = "id,name,tag,downloads,likes,rating,icon,updateDate,releaseDate,testedVersions,premium";
+  const base = f.q ? `${SPIGET_API}/search/resources/${encodeURIComponent(f.q)}?field=name&` : `${SPIGET_API}/resources?`;
+  const r = await getJSON("spigot", `${base}size=${size}&page=${page}&sort=${SPIGET_SORT[f.sort] || "-downloads"}&fields=${fields}`, signal);
+  const list = Array.isArray(r) ? r : [];
+  return { items: list.map((p, i) => fromSpigot(p, offset + i)), total: list.length < size ? offset + list.length : null };
+}
+
+/* ---------- Normalizing results ---------- */
+function fromMR(h) {
+  const cats = h.display_categories || h.categories || [];
+  return {
+    source: "modrinth", key: "mr:" + h.project_id, id: h.project_id, slug: h.slug,
+    title: h.title, author: h.author, summary: h.description, icon: h.icon_url,
+    downloads: h.downloads, follows: h.follows,
+    updated: new Date(h.date_modified), created: new Date(h.date_created),
+    loaders: (h.categories || []).filter(c => LOADERS.has(c) && !["minecraft", "vanilla"].includes(c)),
+    categories: cats.filter(c => !LOADERS.has(c)),
+    versions: h.versions || [],
+    url: "https://modrinth.com/" + (h.project_type || "project") + "/" + h.slug,
+    latestVersion: h.latest_version, deps: null, matched: [], order: 0,
+  };
+}
+function cfMainFile(m) {
+  const files = m.latestFiles || [];
+  return files.find(f => f.id === m.mainFileId) || files.slice().sort((a, b) => new Date(b.fileDate) - new Date(a.fileDate))[0] || null;
+}
+function cfDeps(file) {
+  if (!file) return null;
+  const list = (file.dependencies || []).filter(d => d.relationType !== 5);
+  return { kind: "cf", modIds: new Set(list.map(d => d.modId)), list, count: list.length, fileName: file.displayName || file.fileName };
+}
+function fromCF(m) {
+  const idx = m.latestFilesIndexes || [];
+  const main = cfMainFile(m);
+  return {
+    source: "curseforge", key: "cf:" + m.id, id: m.id, slug: m.slug,
+    title: m.name, author: m.authors?.[0]?.name, summary: m.summary, icon: m.logo?.thumbnailUrl,
+    downloads: m.downloadCount, follows: m.thumbsUpCount,
+    updated: new Date(m.dateModified), created: new Date(m.dateReleased || m.dateCreated),
+    loaders: [...new Set(idx.map(i => CF_LOADER_NAME[i.modLoader]).filter(Boolean))],
+    categories: (m.categories || []).map(c => c.name),
+    versions: [...new Set(idx.map(i => i.gameVersion))],
+    url: m.links?.websiteUrl || "https://www.curseforge.com/minecraft/search?search=" + encodeURIComponent(m.name),
+    cfFile: main, classId: m.classId, deps: cfDeps(main), matched: [], order: 0,
+  };
+}
+function mrDepsFromVersion(v) {
+  const list = (v.dependencies || []).filter(d => d.dependency_type !== "incompatible");
+  return {
+    kind: "mr", list, count: list.length, versionNumber: v.version_number,
+    projectIds: new Set(list.map(d => d.project_id).filter(Boolean)),
+    versionIds: new Set(list.map(d => d.version_id).filter(Boolean)),
+    fileNames: list.map(d => (d.file_name || "").toLowerCase()).filter(Boolean),
+  };
+}
+async function attachMRDeps(items, signal) {
+  const ids = [...new Set(items.map(i => i.latestVersion).filter(Boolean))];
+  const byId = await idb.getMany("mr", ids);
+  const missing = ids.filter(id => !byId.has(id));
+  await Promise.all(chunk(missing, 100).map(async part => {
+    const vs = await mr("/versions", { ids: part }, signal);
+    const save = [];
+    for (const v of vs || []) {
+      const slim = {
+        version_number: v.version_number,
+        dependencies: (v.dependencies || []).map(d => ({ project_id: d.project_id, version_id: d.version_id, file_name: d.file_name, dependency_type: d.dependency_type })),
+      };
+      byId.set(v.id, slim);
+      save.push([v.id, slim]);
+    }
+    idb.putMany("mr", save);
+  }));
+  for (const it of items) {
+    const v = byId.get(it.latestVersion);
+    it.deps = v ? mrDepsFromVersion(v) : null;
+  }
+}
+
+/* ---------- Saved mod lists ----------
+   Mod lists only change when a pack publishes a new file, so they're saved in this
+   browser by file id. Repeat searches skip the network for packs already read. */
+const idb = (() => {
+  let dbp = null;
+  function open() {
+    if (!dbp) dbp = new Promise(res => {
+      try {
+        const rq = indexedDB.open("packfinder", 1);
+        rq.onupgradeneeded = () => { rq.result.createObjectStore("cf"); rq.result.createObjectStore("mr"); };
+        rq.onsuccess = () => res(rq.result);
+        rq.onerror = rq.onblocked = () => res(null);
+      } catch { res(null); }
+    });
+    return dbp;
+  }
+  async function getMany(store, keys) {
+    const out = new Map();
+    const db = await open();
+    if (!db || !keys.length) return out;
+    return new Promise(res => {
+      try {
+        const os = db.transaction(store).objectStore(store);
+        for (const k of keys) { const r = os.get(k); r.onsuccess = () => { if (r.result !== undefined) out.set(k, r.result); }; }
+        os.transaction.oncomplete = () => res(out);
+        os.transaction.onerror = os.transaction.onabort = () => res(out);
+      } catch { res(out); }
+    });
+  }
+  async function putMany(store, entries) {
+    const db = await open();
+    if (!db || !entries.length) return;
+    try { const os = db.transaction(store, "readwrite").objectStore(store); for (const [k, v] of entries) os.put(v, k); } catch {}
+  }
+  return { getMany, putMany };
+})();
+
+/* ---------- Mod-content matching ---------- */
+function hasMod(item, chip) {
+  const d = item.deps;
+  if (!d) return false;
+  if (d.kind === "mr") {
+    const m = chip.mr;
+    if (!m) return null;
+    if (d.projectIds.has(m.id)) return true;
+    if (m.versionIds) for (const v of d.versionIds) if (m.versionIds.has(v)) return true;
+    if (m.fileRe && d.fileNames.some(f => m.fileRe.test(f))) return true;
+    return false;
+  }
+  if (d.kind === "ftb") {
+    if (chip.cf && d.modIds.has(chip.cf.id)) return true;
+    const res = [chip.mr?.fileRe, chip.cf?.fileRe].filter(Boolean);
+    if (res.some(re => d.fileNames.some(fn => re.test(fn)))) return true;
+    return chip.cf || res.length ? false : null;
+  }
+  if (!chip.cf) return null;
+  return d.modIds.has(chip.cf.id);
+}
+function versionOk(it, f) {
+  if (!f.versions.length || !it.versions.length) return true;
+  return it.versions.some(v => f.versions.some(w => v === w || w.startsWith(v + ".") || v.startsWith(w + ".")));
+}
+function passes(it, f, stats) {
+  if (f.minDl && it.downloads < f.minDl) return false;
+  if (f.maxDl && it.downloads > f.maxDl) return false;
+  if (f.updatedDays && it.updated && Date.now() - it.updated > f.updatedDays * 864e5) return false;
+  if (!versionOk(it, f)) return false;
+  if (f.loader && it.source === "ftb" && it.loaders.length && !it.loaders.includes(f.loader)) return false;
+  if (f.noWords.length) {
+    const t = (it.title + " " + it.summary).toLowerCase();
+    if (f.noWords.some(w => t.includes(w))) return false;
+  }
+  if (!f.needDeps) return true;
+  if (!it.deps || it.deps.count === 0) {
+    stats.noList[it.source] = (stats.noList[it.source] || 0) + 1;
+    if (f.include.length || f.minMods) return false;
+  }
+  const count = it.deps?.count ?? 0;
+  if (f.minMods && count < f.minMods) return false;
+  if (f.maxMods && it.deps && count > f.maxMods) return false;
+  if (f.include.length) {
+    const res = f.include.map(c => hasMod(it, c));
+    const ok = f.match === "all" ? res.every(r => r === true) : res.some(r => r === true);
+    if (!ok) return false;
+    it.matched = f.include.filter((c, i) => res[i] === true).map(c => c.title);
+  }
+  if (f.exclude.some(c => hasMod(it, c) === true)) return false;
+  return true;
+}
+
+/* ---------- Reading CurseForge modpack contents ----------
+   CurseForge's API doesn't list the mods in a modpack, but every pack zip has a
+   manifest.json that does. Range requests read only the zip's directory and that
+   one file, a few KB per pack instead of the whole download. */
+const cfManifestCache = new Map();
+const cdn = { fails: 0, blocked: false };
+function cdnRawUrls(file) {
+  const a = Math.floor(file.id / 1000), b = file.id % 1000, name = encodeURIComponent(file.fileName);
+  return [...new Set([`https://mediafilez.forgecdn.net/files/${a}/${b}/${name}`, file.downloadUrl, `https://edge.forgecdn.net/files/${a}/${b}/${name}`].filter(Boolean))];
+}
+function cdnUrls(file) {
+  const urls = cdnRawUrls(file);
+  return state.proxy ? urls.map(u => state.proxy + "/?url=" + encodeURIComponent(u)) : urls;
+}
+async function rangeFetch(url, start, end, total, signal) {
+  const r = await fetch(url, { headers: { Range: `bytes=${start}-${end}` }, signal });
+  if (r.status === 206) return new Uint8Array(await r.arrayBuffer());
+  if (r.status === 200) {
+    if (total > 8e6) { r.body?.cancel(); throw new Error("no range support"); }
+    return new Uint8Array(await r.arrayBuffer()).subarray(start, end + 1);
+  }
+  throw new Error("download server returned " + r.status);
+}
+async function inflateRaw(bytes) {
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+  return new Response(stream).text();
+}
+async function readZipEntry(url, total, wanted, signal) {
+  // Fast path: CurseForge exports usually put manifest.json first in the zip.
+  const headLen = Math.min(total, 32768);
+  const head = await rangeFetch(url, 0, headLen - 1, total, signal);
+  const hv = new DataView(head.buffer, head.byteOffset, head.byteLength);
+  if (head.length >= 30 && hv.getUint32(0, true) === 0x04034b50) {
+    const flags = hv.getUint16(6, true), method = hv.getUint16(8, true), size = hv.getUint32(18, true);
+    const nlen = hv.getUint16(26, true), elen = hv.getUint16(28, true);
+    const name = new TextDecoder().decode(head.subarray(30, 30 + nlen));
+    if (name === wanted && !(flags & 8) && size > 0 && (method === 0 || method === 8)) {
+      const start = 30 + nlen + elen;
+      const data = start + size <= head.length ? head.subarray(start, start + size) : (await rangeFetch(url, 0, start + size - 1, total, signal)).subarray(start, start + size);
+      return method === 0 ? new TextDecoder().decode(data) : inflateRaw(data);
+    }
+  }
+  const tailLen = Math.min(total, 65536 + 22);
+  const tailStart = total - tailLen;
+  const tail = await rangeFetch(url, tailStart, total - 1, total, signal);
+  const tv = new DataView(tail.buffer, tail.byteOffset, tail.byteLength);
+  let eocd = -1;
+  for (let i = tail.length - 22; i >= 0; i--) if (tv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error("not a zip");
+  const cdSize = tv.getUint32(eocd + 12, true), cdOff = tv.getUint32(eocd + 16, true);
+  if (cdOff === 0xffffffff) throw new Error("zip64 not supported");
+  const cd = cdOff >= tailStart ? tail.subarray(cdOff - tailStart, cdOff - tailStart + cdSize) : await rangeFetch(url, cdOff, cdOff + cdSize - 1, total, signal);
+  const cv = new DataView(cd.buffer, cd.byteOffset, cd.byteLength);
+  const dec = new TextDecoder();
+  let q = 0, entry = null;
+  while (q + 46 <= cd.length && cv.getUint32(q, true) === 0x02014b50) {
+    const nlen = cv.getUint16(q + 28, true), elen = cv.getUint16(q + 30, true), clen = cv.getUint16(q + 32, true);
+    if (dec.decode(cd.subarray(q + 46, q + 46 + nlen)) === wanted) {
+      entry = { method: cv.getUint16(q + 10, true), size: cv.getUint32(q + 20, true), off: cv.getUint32(q + 42, true) };
+      break;
+    }
+    q += 46 + nlen + elen + clen;
+  }
+  if (!entry) return null;
+  const want = Math.min(total - 1, entry.off + 30 + 1024 + entry.size);
+  let local = await rangeFetch(url, entry.off, want, total, signal);
+  const lv = new DataView(local.buffer, local.byteOffset, local.byteLength);
+  if (lv.getUint32(0, true) !== 0x04034b50) throw new Error("bad zip entry");
+  const start = 30 + lv.getUint16(26, true) + lv.getUint16(28, true);
+  if (start + entry.size > local.length) local = await rangeFetch(url, entry.off, entry.off + start + entry.size - 1, total, signal);
+  const data = local.subarray(start, start + entry.size);
+  if (entry.method === 0) return dec.decode(data);
+  if (entry.method === 8) return inflateRaw(data);
+  throw new Error("unsupported compression");
+}
+function manifestDeps(ids, file) {
+  if (!ids) return null;
+  return { kind: "cf", modIds: new Set(ids), list: ids.map(id => ({ modId: id, relationType: 6 })), count: ids.length, fileName: file.displayName || file.fileName };
+}
+function parseManifestIds(text) {
+  return [...new Set((JSON.parse(text.replace(/^﻿/, "")).files || []).map(f => f.projectID).filter(Boolean))];
+}
+function cfManifestDeps(file, signal) {
+  if (!file?.fileLength || !file.fileName) return Promise.resolve(null);
+  if (cfManifestCache.has(file.id)) return cfManifestCache.get(file.id);
+  const job = (async () => {
+    const saved = await idb.getMany("cf", [file.id]);
+    if (saved.has(file.id)) return manifestDeps(saved.get(file.id), file);
+    let lastErr;
+    for (const url of cdnUrls(file)) {
+      try {
+        const text = await readZipEntry(url, file.fileLength, "manifest.json", signal);
+        cdn.fails = 0;
+        const ids = text == null ? null : parseManifestIds(text);
+        idb.putMany("cf", [[file.id, ids]]);
+        return manifestDeps(ids, file);
+      } catch (e) {
+        if (isAbort(e)) throw e;
+        lastErr = e;
+      }
+    }
+    if (++cdn.fails >= 6) cdn.blocked = true;
+    throw lastErr;
+  })();
+  job.catch(e => { if (isAbort(e)) cfManifestCache.delete(file.id); });
+  cfManifestCache.set(file.id, job);
+  return job;
+}
+async function mapLimit(items, n, fn) {
+  let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => {
+    while (i < items.length) await fn(items[i++]);
+  }));
+}
+
+// A relay deployed from the current cors-worker.js reads up to 10 packs per request.
+const relay = { batch: null };
+async function relayBatch(files, signal) {
+  const r = await fetch(state.proxy + "/manifests", {
+    method: "POST", signal, headers: { "Content-Type": "text/plain" },
+    body: JSON.stringify({ files: files.map(f => ({ id: f.id, size: f.fileLength, urls: cdnRawUrls(f) })) }),
+  });
+  if (r.status === 404 || r.status === 405) { relay.batch = false; return null; }
+  if (!r.ok) throw new Error("relay returned " + r.status);
+  relay.batch = true;
+  return (await r.json()).results || {};
+}
+async function attachCFManifests(items, signal) {
+  const todo = items.filter(it => it.classId === CF_CLASS.modpack && (!it.deps || !it.deps.count) && it.cfFile?.fileLength);
+  if (!todo.length) return;
+  const saved = await idb.getMany("cf", todo.map(it => it.cfFile.id));
+  let need = [];
+  for (const it of todo) {
+    if (saved.has(it.cfFile.id)) { const d = manifestDeps(saved.get(it.cfFile.id), it.cfFile); if (d) it.deps = d; }
+    else need.push(it);
+  }
+  if (need.length && state.proxy && relay.batch !== false && !cdn.blocked) {
+    const done = new Set();
+    await Promise.all(chunk(need, 10).map(async group => {
+      try {
+        const res = await relayBatch(group.map(it => it.cfFile), signal);
+        if (!res) return;
+        const save = [];
+        let errors = 0;
+        for (const it of group) {
+          const v = res[it.cfFile.id];
+          if (Array.isArray(v) || v === null) {
+            save.push([it.cfFile.id, v]); done.add(it);
+            const d = manifestDeps(v, it.cfFile); if (d) it.deps = d;
+          } else errors++;
+        }
+        idb.putMany("cf", save);
+        if (errors === group.length) { if (++cdn.fails >= 4) cdn.blocked = true; } else cdn.fails = 0;
+      } catch (e) { if (isAbort(e)) throw e; }
+    }));
+    need = need.filter(it => !done.has(it));
+  }
+  if (need.length && !cdn.blocked) {
+    await mapLimit(need, 12, async it => {
+      if (cdn.blocked) return;
+      try { const d = await cfManifestDeps(it.cfFile, signal); if (d) it.deps = d; }
+      catch (e) { if (isAbort(e)) throw e; }
+    });
+  }
+  if (cdn.blocked) note(state.proxy
+    ? "The download relay didn't work, so CurseForge packs can't be checked for mods. Check the relay address under \"CurseForge key\" and open it in a new tab: it should say \"Packfinder relay is running\"."
+    : "CurseForge blocks web pages from reading the mod list inside modpacks, so CurseForge packs can't be checked for mods yet. Set up the free download relay under \"CurseForge key\" to fix this. Modrinth results aren't affected.", "warn", "cdn");
+  if (state.proxy && relay.batch === false) note("Your download relay is an older version, so CurseForge checks are slower than they could be. Paste the newest cors-worker.js into the Worker and deploy it again for faster searches.", "warn", "relay-old");
+}
+
+/* ---------- Search pagers ---------- */
+function mrFacets(f) {
+  const facets = [["project_type:" + f.type]];
+  if (f.loader) facets.push(["categories:" + f.loader]);
+  if (f.versions.length) facets.push(f.versions.map(v => "versions:" + v));
+  for (const c of f.cats) facets.push(["categories:" + c]);
+  if (f.env === "server") facets.push(["server_side:required", "server_side:optional"]);
+  if (f.env === "client-only") facets.push(["server_side:unsupported"]);
+  if (f.env === "server-only") facets.push(["client_side:unsupported"]);
+  if (f.oss) facets.push(["open_source:true"]);
+  return facets;
+}
+const CF_WINDOW = 10000;          // CurseForge's API stops at result #10,000…
+const CF_MAX = CF_WINDOW * 2;     // …so the rest is read from the other end of the list.
+async function fetchPage(s, f, offset, signal) {
+  if (s.name === "ftb") return ftbPage(s, f, offset, signal);
+  if (s.name === "technic") return technicPage(s, f, offset, signal);
+  if (s.name === "hangar") return hangarPage(s, f, offset, signal);
+  if (s.name === "spigot") return spigotPage(s, f, offset, signal);
+  if (s.name === "modrinth") {
+    const r = await mr("/search", { query: f.q || undefined, facets: mrFacets(f), index: f.sort, offset, limit: 100 }, signal);
+    const items = (r?.hits || []).map(fromMR);
+    items.forEach((it, i) => { it.order = offset + i; });
+    if (f.needDeps && items.length) await attachMRDeps(items, signal);
+    return { items, total: r?.total_hits ?? 0 };
+  }
+  const known = s.total;
+  const reach = Math.min(known ?? CF_WINDOW, CF_MAX);
+  const reverse = offset >= CF_WINDOW;
+  const index = reverse ? offset - CF_WINDOW : offset;
+  const pageSize = Math.min(50, reach - offset, CF_WINDOW - index);
+  if (pageSize <= 0) return { items: [], total: known ?? 0 };
+  const r = await cf("/mods/search", {
+    signal, params: {
+      gameId: CF_GAME, classId: CF_CLASS[f.type], searchFilter: f.q, gameVersion: f.versions.length === 1 ? f.versions[0] : undefined,
+      modLoaderType: f.loader ? CF_LOADER[f.loader] : undefined,
+      sortField: CF_SORT[f.sort],
+      sortOrder: reverse ? "asc" : f.sort === "relevance" && f.q ? undefined : "desc",
+      index, pageSize,
+    },
+  });
+  const total = r?.pagination?.totalCount ?? 0;
+  const items = (r?.data || []).map(fromCF);
+  items.forEach((it, i) => { it.order = reverse ? total - 1 - (index + i) : offset + i; });
+  if (f.needDeps && f.type === "modpack") await attachCFManifests(items, signal);
+  return { items, total };
+}
+
+/* ---------- Reading the form ---------- */
+function readFilters() {
+  const num = id => { const v = parseInt($(id).value, 10); return Number.isFinite(v) && v > 0 ? v : 0; };
+  const f = {
+    q: $("#q").value.trim(), type: $("#type").value, versions: [...state.pickedVersions], loader: $("#loader").value,
+    env: $("#env").value, oss: $("#oss").checked, sort: $("#sort").value, depth: $("#depth").value === "all" ? Infinity : parseInt($("#depth").value, 10),
+    cats: [...state.cats], minDl: num("#min-dl"), maxDl: num("#max-dl"),
+    updatedDays: parseInt($("#updated").value, 10) || 0,
+    noWords: $("#nowords").value.split(",").map(s => s.trim().toLowerCase()).filter(Boolean),
+    minMods: num("#min-mods"), maxMods: num("#max-mods"),
+    include: state.include.slice(), exclude: state.exclude.slice(), match: state.match,
+  };
+  f.needDeps = !!(f.include.length || f.exclude.length || f.minMods || f.maxMods);
+  return f;
+}
+
+/* ---------- Running a search ---------- */
+async function startSearch() {
+  state.abort?.abort();
+  const ctrl = new AbortController();
+  state.abort = ctrl;
+  clearNotes();
+  const f = readFilters();
+  state.f = f;
+  state.results = []; state.seen = new Set(); state.showLimit = SHOW_STEP;
+  const sources = Object.keys(SITES).filter(id => state.sites.has(id));
+  state.scan = { sources: [], stats: { noList: {} } };
+  for (const name of sources) {
+    if (name === "curseforge" && !state.cfKey) {
+      note("CurseForge needs an API key. Add one under \"CurseForge key\" at the top.", "err");
+      continue;
+    }
+    if (!SITES[name].types.includes(f.type)) continue;
+    state.scan.sources.push({ name, scanned: 0, total: null, started: false, next: 0, done: false, error: null });
+  }
+  const skipped = sources.filter(id => !SITES[id].types.includes(f.type));
+  if (skipped.length) note(`Skipped ${skipped.map(siteName).join(", ")}: ${skipped.length > 1 ? "they don't" : "it doesn't"} have ${$("#type").selectedOptions[0].textContent.toLowerCase()}.`, "warn");
+  if (!sources.length) note("Pick at least one site from the Sites menu at the top.", "err");
+  renderAll();
+  if (!state.scan.sources.length) return;
+
+  // Make sure every chosen mod is linked to both sites and Modrinth version ids are loaded.
+  try {
+    const chips = [...f.include, ...f.exclude];
+    await Promise.all(chips.map(c => c.ready));
+    if (sources.includes("modrinth")) await Promise.all(chips.map(c => loadMrVersions(c, ctrl.signal)));
+    if (ctrl.signal.aborted) return;
+    for (const c of chips) {
+      for (const s of state.scan.sources) {
+        if (s.name === "modrinth" && !c.mr) note(`"${c.title}" isn't on Modrinth, so Modrinth results can't be checked for it.`, "warn");
+        if (s.name === "curseforge" && !c.cf) note(`"${c.title}" wasn't found on CurseForge, so CurseForge results can't be checked for it.`, "warn");
+        if (s.name === "ftb" && !c.cf && !c.mr?.fileRe) note(`"${c.title}" couldn't be matched to FTB's mod lists, so FTB results can't be checked for it.`, "warn");
+      }
+    }
+  } catch (e) { if (isAbort(e)) return; }
+
+  await scanMore(f.needDeps || f.minDl || f.maxDl || f.updatedDays || f.noWords.length || f.versions.length > 1 ? f.depth : Math.min(f.depth, 100), ctrl);
+}
+
+let renderQueued = false;
+function scheduleRender() {
+  if (renderQueued) return;
+  renderQueued = true;
+  setTimeout(() => { renderQueued = false; renderResults(); renderStatus(); }, 120);
+}
+async function scanMore(count, ctrl = state.abort) {
+  if (!state.scan || !ctrl) return;
+  const { signal } = ctrl;
+  state.running = true; renderStatus();
+  const runPage = async (s, offset) => {
+    const { items, total } = await fetchPage(s, state.f, offset, signal);
+    if (signal.aborted) return;
+    s.total = total; s.scanned += items.length;
+    for (const it of items) {
+      if (state.seen.has(it.key)) continue;
+      state.seen.add(it.key);
+      if (passes(it, state.f, state.scan.stats)) state.results.push(it);
+    }
+    scheduleRender();
+  };
+  await Promise.all(state.scan.sources.filter(s => !s.done).map(async s => {
+    const { page: size, conc } = SITES[s.name];
+    const stopAt = s.next + count;
+    // A null total means the site doesn't say how many results there are (keep going until a short page).
+    const reach = () => s.total == null ? Infinity : s.name === "curseforge" ? Math.min(s.total, CF_MAX) : s.total;
+    const step = () => s.name === "curseforge" && s.next < CF_WINDOW && s.next + size > CF_WINDOW ? CF_WINDOW - s.next : size;
+    try {
+      if (!s.started) { s.started = true; const first = s.next; s.next += step(); await runPage(s, first); }
+      while (!signal.aborted && s.next < Math.min(stopAt, reach())) {
+        const batch = [];
+        while (batch.length < conc && s.next < Math.min(stopAt, reach())) { batch.push(s.next); s.next += step(); }
+        await Promise.all(batch.map(o => runPage(s, o)));
+      }
+      if (s.total != null && s.next >= reach()) s.done = true;
+    } catch (e) {
+      if (isAbort(e)) return;
+      s.error = e.message; s.done = true;
+      note(siteName(s.name) + ": " + e.message, "err");
+    }
+  }));
+  if (state.abort !== ctrl) return;
+  state.running = false;
+  renderAll();
+}
+
+/* ---------- Mod chips ---------- */
+let chipSeq = 0;
+function fileReFor(slug) {
+  if (!slug || slug.length < 4) return null;
+  return new RegExp("^" + slug.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "[-_+. ]", "i");
+}
+function addChip(list, pick) {
+  const key = (pick.source === "modrinth" ? "mr:" : "cf:") + pick.id;
+  if ([...state.include, ...state.exclude].some(c => c.keys.has(key))) return;
+  const chip = { uid: ++chipSeq, title: pick.title, keys: new Set([key]), mr: null, cf: null, linking: true };
+  if (pick.source === "modrinth") chip.mr = { id: pick.id, slug: pick.slug, fileRe: fileReFor(pick.slug) };
+  else chip.cf = { id: pick.id, slug: pick.slug, fileRe: fileReFor(pick.slug) };
+  chip.ready = linkChip(chip).finally(() => { chip.linking = false; renderChips(); });
+  state[list].push(chip);
+  renderChips();
+  return chip;
+}
+async function linkChip(chip) {
+  try {
+    if (!chip.mr && chip.cf) {
+      let p = await mr("/project/" + encodeURIComponent(chip.cf.slug));
+      if (!p || p.project_type !== "mod") {
+        const r = await mr("/search", { query: chip.title, facets: [["project_type:mod"]], limit: 5 });
+        const hit = r?.hits?.find(h => h.title.toLowerCase() === chip.title.toLowerCase());
+        p = hit ? { id: hit.project_id, slug: hit.slug } : null;
+      }
+      if (p) { chip.mr = { id: p.id, slug: p.slug, fileRe: fileReFor(p.slug) }; chip.keys.add("mr:" + p.id); }
+    }
+    if (!chip.cf && chip.mr && state.cfKey) {
+      let r = await cf("/mods/search", { params: { gameId: CF_GAME, classId: 6, slug: chip.mr.slug } });
+      let hit = r?.data?.[0];
+      if (!hit) {
+        r = await cf("/mods/search", { params: { gameId: CF_GAME, classId: 6, searchFilter: chip.title, pageSize: 10, sortField: 2, sortOrder: "desc" } });
+        hit = r?.data?.find(m => m.name.toLowerCase() === chip.title.toLowerCase());
+      }
+      if (hit) { chip.cf = { id: hit.id, slug: hit.slug, fileRe: fileReFor(hit.slug) }; chip.keys.add("cf:" + hit.id); }
+    }
+  } catch { /* linking is best effort */ }
+}
+async function loadMrVersions(chip, signal) {
+  if (!chip.mr || chip.mr.versionIds) return;
+  try {
+    const vs = await mr("/project/" + chip.mr.id + "/version", { include_changelog: false }, signal);
+    chip.mr.versionIds = new Set((vs || []).map(v => v.id));
+  } catch (e) { if (isAbort(e)) throw e; }
+}
+function renderChips() {
+  for (const list of ["include", "exclude"]) {
+    const el = list === "include" ? $("#inc-chips") : $("#exc-chips");
+    el.innerHTML = state[list].map(c => {
+      const mark = (site, linked) => `<b class="${c.linking && !linked ? "wait" : linked ? site : "off"}" title="${linked ? "Found on " : "Not found on "}${site === "mr" ? "Modrinth" : "CurseForge"}">${site === "mr" ? "MR" : "CF"}</b>`;
+      return `<span class="chip ${list === "exclude" ? "ex" : ""}"><span class="nm">${esc(c.title)}</span>
+        <span class="links">${mark("mr", !!c.mr)}${mark("cf", !!c.cf)}</span>
+        <button type="button" data-remove="${list}:${c.uid}" aria-label="Remove ${esc(c.title)}">×</button></span>`;
+    }).join("");
+  }
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-remove]");
+  if (!b) return;
+  const [list, uid] = b.dataset.remove.split(":");
+  state[list] = state[list].filter(c => String(c.uid) !== uid);
+  renderChips();
+});
+
+/* ---------- Mod picker (autocomplete) ---------- */
+function makePicker(input, listEl, listName) {
+  let timer = 0, ctrl = null, picks = [];
+  const close = () => { listEl.hidden = true; };
+  async function run(q) {
+    ctrl?.abort(); ctrl = new AbortController();
+    const signal = ctrl.signal;
+    listEl.hidden = false;
+    listEl.innerHTML = '<div class="pick-empty"><span class="spin"></span> Searching…</div>';
+    const tasks = [
+      mr("/search", { query: q, facets: [["project_type:mod", "project_type:shader", "project_type:resourcepack"]], limit: 7, index: "relevance" }, signal)
+        .then(r => (r?.hits || []).map(h => ({ source: "modrinth", id: h.project_id, slug: h.slug, title: h.title, icon: h.icon_url, downloads: h.downloads }))),
+    ];
+    if (state.cfKey && (state.sites.has("curseforge") || state.sites.has("ftb"))) {
+      tasks.push(cf("/mods/search", { signal, params: { gameId: CF_GAME, classId: 6, searchFilter: q, pageSize: 7, sortField: 2, sortOrder: "desc" } })
+        .then(r => (r?.data || []).map(m => ({ source: "curseforge", id: m.id, slug: m.slug, title: m.name, icon: m.logo?.thumbnailUrl, downloads: m.downloadCount }))));
+    }
+    const settled = await Promise.allSettled(tasks);
+    if (signal.aborted) return;
+    picks = settled.flatMap(s => s.status === "fulfilled" ? s.value : []);
+    if (!picks.length) { listEl.innerHTML = '<div class="pick-empty">No mods found.</div>'; return; }
+    listEl.innerHTML = picks.map((p, i) => `<button type="button" class="pick-item" data-i="${i}">${img(p.icon)}<span>${esc(p.title)}</span>
+      <em>${nf.format(p.downloads || 0)}</em><span class="dot ${p.source === "modrinth" ? "mr" : "cf"}" style="flex:none" title="${p.source === "modrinth" ? "Modrinth" : "CurseForge"}"></span></button>`).join("");
+  }
+  input.addEventListener("input", () => {
+    clearTimeout(timer);
+    const q = input.value.trim();
+    if (q.length < 2) { close(); return; }
+    timer = setTimeout(() => run(q), 280);
+  });
+  input.addEventListener("keydown", e => {
+    if (e.key === "Escape") close();
+    if (e.key === "Enter") { e.preventDefault(); listEl.querySelector(".pick-item")?.click(); }
+    if (e.key === "ArrowDown") { e.preventDefault(); listEl.querySelector(".pick-item")?.focus(); }
+  });
+  listEl.addEventListener("click", e => {
+    const b = e.target.closest(".pick-item");
+    if (!b) return;
+    addChip(listName, picks[+b.dataset.i]);
+    input.value = ""; close(); input.focus();
+  });
+  listEl.addEventListener("keydown", e => {
+    const items = $$(".pick-item", listEl), i = items.indexOf(document.activeElement);
+    if (e.key === "ArrowDown") { e.preventDefault(); items[Math.min(i + 1, items.length - 1)]?.focus(); }
+    if (e.key === "ArrowUp") { e.preventDefault(); i <= 0 ? input.focus() : items[i - 1].focus(); }
+    if (e.key === "Escape") { close(); input.focus(); }
+  });
+  document.addEventListener("click", e => { if (!e.target.closest(".picker") || !input.parentElement.contains(e.target)) close(); });
+}
+
+/* ---------- Rendering ---------- */
+const RELEASE_RE = /^\d+\.\d+(\.\d+)?$/;
+function cmpVer(a, b) {
+  const pa = a.split(".").map(Number), pb = b.split(".").map(Number);
+  for (let i = 0; i < 3; i++) { const d = (pa[i] || 0) - (pb[i] || 0); if (d) return d; }
+  return 0;
+}
+function versionRange(vs) {
+  const rel = vs.filter(v => RELEASE_RE.test(v)).sort(cmpVer);
+  if (!rel.length) return "";
+  return rel.length === 1 ? rel[0] : rel[0] + " – " + rel[rel.length - 1];
+}
+function sortedResults() {
+  const list = state.results.slice(), how = $("#view-sort").value;
+  const by = {
+    downloads: (a, b) => b.downloads - a.downloads,
+    updated: (a, b) => (b.updated || 0) - (a.updated || 0),
+    newest: (a, b) => (b.created || 0) - (a.created || 0),
+    "mods-desc": (a, b) => (b.deps?.count ?? -1) - (a.deps?.count ?? -1),
+    "mods-asc": (a, b) => (a.deps?.count ?? 1e9) - (b.deps?.count ?? 1e9),
+    name: (a, b) => a.title.localeCompare(b.title),
+  }[how];
+  if (by) list.sort(by);
+  else if ((state.scan?.sources.length || 0) > 1 && state.f && state.f.sort !== "relevance") {
+    const key = state.f.sort;
+    list.sort((a, b) => ({ downloads: b.downloads - a.downloads, follows: b.follows - a.follows, newest: (b.created || 0) - (a.created || 0), updated: (b.updated || 0) - (a.updated || 0) }[key] ?? a.order - b.order));
+  } else list.sort((a, b) => a.order - b.order);
+  return list;
+}
+function card(it, i) {
+  const range = versionRange(it.versions);
+  const showMods = (it.deps && it.deps.count > 0) || (it.source === "curseforge" && it.classId === CF_CLASS.modpack && it.cfFile);
+  return `<article class="card">
+    <div class="card-head">${img(it.icon)}
+      <div class="card-title">
+        <a href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.title)}</a>
+        <span class="by"><span class="src-tag ${it.source}">${esc(siteName(it.source))}</span>${it.author ? "by " + esc(it.author) : ""}</span>
+      </div>
+    </div>
+    <p class="summary">${esc(it.summary)}</p>
+    <div class="stats">
+      <span title="${nfull.format(it.downloads)} downloads"><b>${nf.format(it.downloads)}</b> downloads</span>
+      <span><b>${nf.format(it.follows || 0)}</b> ${it.statLabel || (it.source === "modrinth" ? "follows" : "likes")}</span>
+      ${it.updated ? `<span title="${it.updated.toLocaleString()}">updated <b>${ago(it.updated)}</b></span>` : ""}
+      ${it.deps?.count ? `<span><b>${it.deps.count}</b> ${state.f?.type === "modpack" ? "mods" : "dependencies"}</span>` : ""}
+    </div>
+    ${it.matched.length ? `<div class="tags">${it.matched.map(m => `<span class="tag hit">✓ ${esc(m)}</span>`).join("")}</div>` : ""}
+    <div class="tags">
+      ${it.loaders.map(l => `<span class="tag loader">${esc(l)}</span>`).join("")}
+      ${range ? `<span class="tag loader" style="text-transform:none">${esc(range)}</span>` : ""}
+      ${it.categories.slice(0, 4).map(c => `<span class="tag">${esc(c)}</span>`).join("")}
+    </div>
+    <div class="card-foot">
+      ${(it.source === "modrinth" && it.latestVersion) || (it.source === "ftb" && it.ftbVersion) || showMods ? `<button type="button" class="btn" data-mods="${i}">${state.f?.type === "modpack" ? "See mod list" : "See dependencies"}</button>` : ""}
+      ${team.data && it.source !== "technic" && !(state.f?.type === "modpack") ? (packHas(packKey(it))
+        ? `<button type="button" class="btn in-pack" data-pack-remove="${i}" title="Remove from the team pack">✓ In pack</button>`
+        : `<button type="button" class="btn" data-pack-add="${i}">+ Add to pack</button>`) : ""}
+      <a class="btn ghost" href="${esc(it.url)}" target="_blank" rel="noopener" style="text-decoration:none">Open on ${esc(siteName(it.source))} ↗</a>
+    </div>
+  </article>`;
+}
+let shown = [];
+const SHOW_STEP = 120;
+function renderResults() {
+  shown = sortedResults();
+  const grid = $("#grid");
+  if (!shown.length) {
+    grid.innerHTML = state.running
+      ? '<div class="empty" style="grid-column:1/-1"><span class="spin"></span> Checking results…</div>'
+      : state.scan?.sources.length
+        ? '<div class="empty" style="grid-column:1/-1">Nothing matched yet. Try "Check more results", loosen a filter, or switch matching to ANY.</div>'
+        : '<div class="empty" style="grid-column:1/-1">Pick your filters and press Search.</div>';
+    return;
+  }
+  shown = shown.slice(0, state.showLimit);
+  grid.innerHTML = shown.map(card).join("");
+}
+function renderStatus() {
+  const el = $("#status");
+  if (!state.scan) { el.innerHTML = ""; return; }
+  const parts = state.scan.sources.map(s => `<span class="src" title="${esc(siteName(s.name))}"><span class="dot ${SITES[s.name].dot}"></span>checked <strong>${nfull.format(s.scanned)}</strong>${s.total != null ? " of " + nfull.format(s.total) : ""}${s.name === "curseforge" && s.total > CF_MAX ? ` <span title="CurseForge's API only reaches 20,000 results per search. Narrow by version or loader to reach the rest.">(max ${nfull.format(CF_MAX)})</span>` : ""}</span>`);
+  parts.push(`<span><strong>${nfull.format(state.results.length)}</strong> match</span>`);
+  if (state.f?.needDeps) for (const s of state.scan.sources) {
+    const n = state.scan.stats.noList[s.name];
+    if (n) parts.push(`<span title="These have no mod list the page could read, so they can't be checked.">${nfull.format(n)} ${esc(siteName(s.name))} without a mod list</span>`);
+  }
+  if (state.running) parts.push('<span class="spin" aria-label="Searching"></span>');
+  el.innerHTML = parts.join("");
+  const canMore = state.scan.sources.some(s => !s.done);
+  $("#more-row").hidden = !(canMore || state.running);
+  $("#more").hidden = state.running || !canMore;
+  $("#stop").hidden = !state.running;
+  $("#more").textContent = Number.isFinite(state.f?.depth) ? `Check ${nfull.format(state.f.depth)} more per site` : "Keep checking";
+  const hiddenCount = state.results.length - shown.length;
+  $("#show-more").hidden = hiddenCount <= 0;
+  $("#show-more").textContent = `Show ${nfull.format(Math.min(hiddenCount, SHOW_STEP))} more matches`;
+  $("#go").textContent = state.running ? "Searching…" : "Search";
+}
+function renderAll() { renderResults(); renderStatus(); }
+
+function note(text, kind = "warn", id) {
+  if (id && $(`#notes [data-id="${id}"]`)) return;
+  if ([...$("#notes").children].some(n => n.textContent === text)) return;
+  const d = document.createElement("div");
+  d.className = "note" + (kind === "err" ? " err" : "");
+  if (id) d.dataset.id = id;
+  d.textContent = text;
+  $("#notes").append(d);
+}
+function clearNote(id) { $(`#notes [data-id="${id}"]`)?.remove(); }
+function clearNotes() { $("#notes").innerHTML = ""; }
+
+/* ---------- Mod list dialog ---------- */
+let mlRows = [], mlItem = null;
+async function openModList(it) {
+  const dlg = $("#modlist");
+  $("#ml-title").textContent = it.title;
+  $("#ml-meta").textContent = "";
+  $("#ml-filter").value = "";
+  $("#ml-add-all").hidden = true;
+  $("#ml-body").innerHTML = '<p class="hint"><span class="spin"></span> Loading the list…</p>';
+  dlg.showModal();
+  try {
+    let deps = it.deps;
+    if (it.source === "curseforge" && (!deps || !deps.count) && it.cfFile && it.classId === CF_CLASS.modpack) {
+      $("#ml-body").innerHTML = '<p class="hint"><span class="spin"></span> Reading the pack\'s mod list from CurseForge…</p>';
+      try { const d = await cfManifestDeps(it.cfFile); if (d) deps = it.deps = d; }
+      catch { $("#ml-body").innerHTML = '<p class="note err">CurseForge\'s download server wouldn\'t let this page read the pack\'s mod list.</p>'; return; }
+    }
+    if (it.source === "ftb" && !deps) { await attachFTBDeps(it); deps = it.deps; }
+    if (it.source === "modrinth" && !deps) {
+      const v = await mr("/version/" + it.latestVersion);
+      deps = it.deps = v ? mrDepsFromVersion(v) : null;
+    }
+    if (!deps || !deps.count) { $("#ml-body").innerHTML = '<p class="hint">This one has no mod list published on the site.</p>'; return; }
+    const matchedIds = new Set();
+    for (const c of state.include) { if (it.source === "modrinth" && c.mr) matchedIds.add(c.mr.id); if (it.source === "curseforge" && c.cf) matchedIds.add(c.cf.id); }
+    let rows = [];
+    if (deps.kind === "ftb") {
+      const want = new Set(state.include.map(c => c.cf?.id).filter(Boolean));
+      rows = deps.list.map(x => ({ title: x.n, url: x.c ? `https://www.curseforge.com/projects/${x.c}` : "", kind: x.c ? "on CurseForge" : "file", hit: !!(x.c && want.has(x.c)) }));
+    } else if (deps.kind === "mr") {
+      const byVersion = deps.list.filter(d => !d.project_id && d.version_id).map(d => d.version_id);
+      const verToProj = new Map();
+      for (const part of chunk(byVersion, 80)) for (const v of (await mr("/versions", { ids: part })) || []) verToProj.set(v.id, v.project_id);
+      const pids = [...new Set([...deps.projectIds, ...verToProj.values()])];
+      const projects = new Map();
+      for (const part of chunk(pids, 80)) for (const p of (await mr("/projects", { ids: part })) || []) projects.set(p.id, p);
+      const types = new Map();
+      for (const d of deps.list) {
+        const pid = d.project_id || verToProj.get(d.version_id);
+        const p = pid && projects.get(pid);
+        if (p) { if (!types.has(p.id)) types.set(p.id, { id: p.id, slug: p.slug, title: p.title, icon: p.icon_url, url: `https://modrinth.com/${p.project_type}/${p.slug}`, kind: p.project_type, source: "modrinth", hit: matchedIds.has(p.id) }); }
+        else if (d.file_name) rows.push({ title: d.file_name, kind: "file only", url: "", hit: false });
+      }
+      rows = [...types.values(), ...rows];
+    } else {
+      const ids = [...deps.modIds];
+      const mods = [];
+      for (const part of chunk(ids, 100)) { const r = await cf("/mods", { body: { modIds: part } }); mods.push(...(r?.data || [])); }
+      const rel = new Map(deps.list.map(d => [d.modId, d.relationType]));
+      const REL = { 1: "embedded", 2: "optional", 3: "required", 4: "tool", 6: "included" };
+      rows = mods.map(m => ({ id: m.id, slug: m.slug, title: m.name, icon: m.logo?.thumbnailUrl, url: m.links?.websiteUrl, kind: REL[rel.get(m.id)] || "", source: "curseforge", hit: matchedIds.has(m.id) }));
+    }
+    rows.sort((a, b) => (b.hit - a.hit) || a.title.localeCompare(b.title));
+    mlRows = rows;
+    mlItem = it;
+    $("#ml-add-all").hidden = !team.data || !rows.some(r => r.source);
+    $("#ml-meta").textContent = `${rows.length} entries${deps.versionNumber ? " · version " + deps.versionNumber : ""}${deps.fileName ? " · " + deps.fileName : ""}`;
+    renderModList();
+  } catch (e) {
+    $("#ml-body").innerHTML = `<p class="note err">${esc(e.message)}</p>`;
+  }
+}
+function renderModList() {
+  const q = $("#ml-filter").value.trim().toLowerCase();
+  const rows = mlRows.filter(r => !q || r.title.toLowerCase().includes(q));
+  $("#ml-body").innerHTML = rows.length ? rows.map((r, i) => `<div class="modrow ${r.hit ? "hit" : ""}">${img(r.icon)}
+    ${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">${r.hit ? "✓ " : ""}${esc(r.title)}</a>` : `<a>${esc(r.title)}</a>`}
+    <em>${esc(r.kind || "")}</em>
+    ${r.source ? `<button type="button" data-addmod="${mlRows.indexOf(r)}">+ filter</button>` : ""}</div>`).join("")
+    : '<p class="hint">Nothing in this list matches.</p>';
+}
+$("#ml-filter").addEventListener("input", renderModList);
+$("#ml-add-all").addEventListener("click", () => {
+  const mods = mlRows.filter(r => r.source && r.id != null).map(r => ({ site: r.source, id: String(r.id), slug: r.slug, title: r.title, icon: r.icon, url: r.url, kind: "mod", loaders: [], versions: [] }));
+  const fresh = mods.filter(m => !packHas(`${m.site}:${m.id}`));
+  for (const part of chunk(fresh, 100)) packOps(part.map(mod => ({ op: "add", mod })));
+  $("#ml-add-all").textContent = `Added ${fresh.length}`;
+  $("#ml-add-all").disabled = true;
+  setTimeout(() => { $("#ml-add-all").textContent = "Add all to team pack"; $("#ml-add-all").disabled = false; }, 2500);
+});
+$("#ml-close").addEventListener("click", () => $("#modlist").close());
+$("#ml-body").addEventListener("click", e => {
+  const b = e.target.closest("[data-addmod]");
+  if (!b) return;
+  const r = mlRows[+b.dataset.addmod];
+  addChip("include", { source: r.source, id: r.id, slug: r.slug, title: r.title });
+  b.textContent = "added"; b.disabled = true;
+});
+$("#grid").addEventListener("click", e => {
+  const b = e.target.closest("[data-mods]");
+  if (b) openModList(shown[+b.dataset.mods]);
+  const add = e.target.closest("[data-pack-add]");
+  if (add) packOps([{ op: "add", mod: packModFromItem(shown[+add.dataset.packAdd]) }]);
+  const rm = e.target.closest("[data-pack-remove]");
+  if (rm) packOps([{ op: "remove", key: packKey(shown[+rm.dataset.packRemove]) }]);
+});
+
+/* ---------- Tags from Modrinth ---------- */
+function fillVersions() {
+  const snaps = $("#snapshots").checked, q = $("#ver-filter").value.trim();
+  const list = state.versionTags.length
+    ? state.versionTags.filter(v => snaps || v.version_type === "release").map(v => v.version)
+    : FALLBACK_VERSIONS;
+  const shownList = [...new Set([...state.pickedVersions].filter(v => !q || v.includes(q)).concat(list.filter(v => !q || v.includes(q))))];
+  $("#ver-list").innerHTML = shownList.length
+    ? shownList.map(v => `<label class="dd-opt"><input type="checkbox" value="${esc(v)}" ${state.pickedVersions.has(v) ? "checked" : ""}> ${esc(v)}</label>`).join("")
+    : '<span class="hint" style="padding:6px 8px">No versions match.</span>';
+  renderVersionSummary();
+}
+function renderVersionSummary() {
+  const v = [...state.pickedVersions];
+  $("#ver-text").textContent = !v.length ? "Any version" : v.length <= 2 ? v.join(", ") : `${v.length} versions`;
+  $("#ver-count").textContent = v.length ? `${v.length} picked` : "Pick one or more";
+}
+$("#ver-list").addEventListener("change", e => {
+  const v = e.target.value;
+  e.target.checked ? state.pickedVersions.add(v) : state.pickedVersions.delete(v);
+  renderVersionSummary();
+});
+$("#ver-filter").addEventListener("input", fillVersions);
+$("#ver-clear").addEventListener("click", () => { state.pickedVersions.clear(); fillVersions(); });
+function fillCats() {
+  const type = $("#type").value;
+  const cats = state.categories.filter(c => c.project_type === type && c.header === "categories").map(c => c.name).sort();
+  for (const c of [...state.cats]) if (!cats.includes(c)) state.cats.delete(c);
+  $("#cats").innerHTML = cats.length
+    ? cats.map(c => `<button type="button" class="cat" data-cat="${esc(c)}" aria-pressed="${state.cats.has(c)}">${esc(c.replace(/-/g, " "))}</button>`).join("")
+    : '<span class="hint">No categories for this type.</span>';
+}
+$("#cats").addEventListener("click", e => {
+  const b = e.target.closest("[data-cat]");
+  if (!b) return;
+  const c = b.dataset.cat;
+  state.cats.has(c) ? state.cats.delete(c) : state.cats.add(c);
+  b.setAttribute("aria-pressed", state.cats.has(c));
+});
+async function loadTags() {
+  const [vs, cats] = await Promise.allSettled([mr("/tag/game_version"), mr("/tag/category")]);
+  if (vs.status === "fulfilled" && vs.value) state.versionTags = vs.value;
+  if (cats.status === "fulfilled" && cats.value) state.categories = cats.value;
+  fillVersions(); fillCats();
+}
+
+/* ---------- Team packs ----------
+   A pack lives on the relay (Cloudflare D1). Everyone with the invite link polls it
+   every few seconds and sends small changes (add, remove, rename) that the relay
+   applies in order, so nobody overwrites anyone else. */
+const team = { id: null, relay: "", version: 0, data: null, online: [], timer: 0, lastHello: 0, failures: 0, pending: 0 };
+const mySid = (() => { let v = store.get("pf.sid"); if (!v) { v = Math.random().toString(36).slice(2, 12); store.set("pf.sid", v); } return v; })();
+function myName() {
+  let n = store.get("pf.name");
+  if (!n) { n = "Player " + Math.floor(1000 + Math.random() * 9000); store.set("pf.name", n); }
+  return n;
+}
+const packKey = it => `${it.source}:${it.id}`;
+const packHas = key => !!team.data?.mods.some(m => m.key === key);
+function packModFromItem(it) {
+  return { site: it.source, id: String(it.id), slug: it.slug, title: it.title, icon: it.icon || "", url: it.url, kind: state.f?.type || "mod", loaders: it.loaders || [], versions: it.versions || [] };
+}
+async function teamFetch(path, body, relay = team.relay) {
+  let r;
+  try {
+    r = await fetch(relay + path, body ? { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(body) } : {});
+  } catch { throw new Error("Can't reach the team pack server (your relay). Check your connection."); }
+  let j = {};
+  try { j = await r.json(); } catch {}
+  if (j.error === "no_database") throw new Error("The relay has no database yet. Give the Worker a D1 database binding named DB (see the setup steps), then try again.");
+  if (r.status === 404 && j.error === "not_found") throw new Error("That team pack doesn't exist. Check the invite link.");
+  if (r.status === 404 || r.status === 405) throw new Error("Your relay is an older version without team packs. Paste the newest cors-worker.js into the Worker and deploy it.");
+  if (r.status === 409) { const e = new Error(j.message || "Busy, try again."); e.busy = true; throw e; }
+  if (!r.ok) throw new Error(j.message || `The relay returned an error (${r.status}).`);
+  return j;
+}
+function inviteLink() {
+  const u = new URL(location.href);
+  u.search = ""; u.hash = "";
+  u.searchParams.set("pack", team.id);
+  u.searchParams.set("relay", team.relay);
+  return u.href;
+}
+function parseInvite(text) {
+  try {
+    const u = new URL(String(text).trim());
+    const id = u.searchParams.get("pack"), relay = u.searchParams.get("relay");
+    if (id && relay && /^https:\/\//.test(relay)) return { id, relay: relay.replace(/\/+$/, "") };
+  } catch {}
+  return null;
+}
+function applyPackAnswer(j) {
+  if (j.online) team.online = j.online;
+  if (!j.same && j.data) { team.data = j.data; team.version = j.version; }
+}
+async function openPack(id, relay, { fresh } = {}) {
+  team.id = id; team.relay = relay; team.version = 0; team.failures = 0;
+  if (fresh) applyPackAnswer(fresh);
+  store.set("pf.team", JSON.stringify({ id, relay }));
+  if (!state.proxy) { state.proxy = relay; store.set("pf.proxy", relay); }
+  if (location.protocol !== "file:") history.replaceState(null, "", inviteLink());
+  $("#pack").hidden = false; $("#pack").open = true;
+  renderPack();
+  await pollPack(true);
+}
+function leavePack() {
+  clearTimeout(team.timer);
+  Object.assign(team, { id: null, relay: "", version: 0, data: null, online: [] });
+  store.set("pf.team", null);
+  if (location.protocol !== "file:") { const u = new URL(location.href); u.searchParams.delete("pack"); u.searchParams.delete("relay"); history.replaceState(null, "", u.href); }
+  $("#pack").hidden = true;
+  renderResults();
+}
+async function pollPack(hello) {
+  clearTimeout(team.timer);
+  if (!team.id) return;
+  const id = team.id;
+  const sayHi = hello || Date.now() - team.lastHello > 15000;
+  try {
+    const q = new URLSearchParams({ v: team.version });
+    if (sayHi) { q.set("sid", mySid); q.set("who", myName()); team.lastHello = Date.now(); }
+    const j = await teamFetch(`/packs/${encodeURIComponent(id)}?${q}`);
+    if (team.id !== id) return;
+    const changed = !j.same;
+    applyPackAnswer(j);
+    team.failures = 0;
+    packStatus("");
+    if (changed || sayHi) { renderPack(); if (changed) renderResults(); }
+  } catch (e) {
+    if (team.id !== id) return;
+    team.failures++;
+    packStatus(e.message + (team.failures > 1 ? " Retrying…" : ""), true);
+    if (/doesn't exist|older version|no database/.test(e.message) && !team.data) return;
+  }
+  const wait = document.hidden ? 15000 : Math.min(3000 * 2 ** Math.max(0, team.failures - 1), 30000);
+  team.timer = setTimeout(() => pollPack(false), wait);
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && team.id) pollPack(false); });
+// Apply locally first so buttons react instantly; the relay's answer then replaces it.
+function applyLocal(ops) {
+  const d = team.data;
+  for (const op of ops) {
+    if (op.op === "add" && op.mod && !d.mods.some(m => m.key === `${op.mod.site}:${op.mod.id}`)) d.mods.push({ ...op.mod, key: `${op.mod.site}:${op.mod.id}`, by: myName(), at: Date.now() });
+    if (op.op === "remove") d.mods = d.mods.filter(m => m.key !== op.key);
+    if (op.op === "meta") for (const k of ["name", "version", "loader"]) if (op[k] !== undefined && (k !== "name" || op[k])) d[k] = op[k];
+  }
+}
+async function packOps(ops) {
+  if (!team.id || !team.data || !ops.length) return;
+  applyLocal(ops);
+  renderPack(); renderResults();
+  team.pending++;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const j = await teamFetch(`/packs/${encodeURIComponent(team.id)}/ops`, { by: myName(), ops });
+      team.pending--;
+      if (!team.pending) { applyPackAnswer(j); renderPack(); renderResults(); }
+      return;
+    } catch (e) {
+      if (e.busy && attempt < 4) { await sleep(300 * (attempt + 1)); continue; }
+      team.pending--;
+      packStatus("Couldn't save that change: " + e.message, true);
+      team.version = 0; pollPack(false);
+      return;
+    }
+  }
+}
+function packStatus(text, isErr) {
+  const el = $("#pack-status");
+  el.textContent = text;
+  el.style.color = isErr ? "var(--danger)" : "";
+}
+function packProblems(m, d) {
+  const probs = [];
+  if (d.version && m.versions?.length && !m.versions.some(v => v === d.version || d.version.startsWith(v + "."))) probs.push("no " + d.version);
+  const ok = d.loader === "quilt" ? ["quilt", "fabric"] : [d.loader];
+  const modLoaders = (m.loaders || []).filter(l => ["fabric", "forge", "neoforge", "quilt"].includes(l));
+  if (d.loader && modLoaders.length && !modLoaders.some(l => ok.includes(l))) probs.push("no " + d.loader);
+  return probs;
+}
+function fillPackVersionSelect(sel, current) {
+  const list = state.versionTags.length ? state.versionTags.filter(v => v.version_type === "release").map(v => v.version) : FALLBACK_VERSIONS;
+  const opts = current && !list.includes(current) ? [current, ...list] : list;
+  sel.innerHTML = '<option value="">Any</option>' + opts.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
+  sel.value = current || "";
+}
+function renderPack() {
+  const d = team.data;
+  if (!team.id) return;
+  $("#pack").hidden = false;
+  if (!d) { $("#pack-name-h").textContent = "Loading team pack…"; return; }
+  $("#pack-name-h").textContent = d.name;
+  if (document.activeElement !== $("#pack-name")) $("#pack-name").value = d.name;
+  if (document.activeElement !== $("#pack-me")) $("#pack-me").value = myName();
+  if (document.activeElement !== $("#pack-version")) fillPackVersionSelect($("#pack-version"), d.version);
+  if (document.activeElement !== $("#pack-loader")) $("#pack-loader").value = d.loader || "";
+  $("#pack-link").value = inviteLink();
+  const probs = d.mods.map(m => [m, packProblems(m, d)]);
+  const flagged = probs.filter(([, p]) => p.length).length;
+  $("#pack-sub").innerHTML = `<span><b>${d.mods.length}</b> mods</span>${d.version ? `<span>${esc(d.version)}</span>` : ""}${d.loader ? `<span style="text-transform:capitalize">${esc(d.loader)}</span>` : ""}${flagged ? `<span style="color:var(--warn)">${flagged} may not fit</span>` : ""}`;
+  const people = [...new Map(team.online.map(p => [p.sid, p])).values()];
+  $("#pack-people").innerHTML = people.map(p => `<span class="person" title="Online now">${esc(p.who)}${p.sid === mySid ? " (you)" : ""}</span>`).join("");
+  $("#pack-filter").hidden = d.mods.length < 12;
+  const q = $("#pack-filter").value.trim().toLowerCase();
+  const list = probs.filter(([m]) => !q || m.title.toLowerCase().includes(q)).sort((a, b) => (b[1].length - a[1].length) || a[0].title.localeCompare(b[0].title));
+  $("#pack-mods").innerHTML = d.mods.length ? list.map(([m, p]) => `<div class="pmod">${img(m.icon)}
+      <div class="pmod-main"><a href="${esc(m.url)}" target="_blank" rel="noopener" title="${esc(m.title)}">${esc(m.title)}</a>
+        <small><span class="dot ${SITES[m.site]?.dot || ""}"></span> ${esc(siteName(m.site))} · added by ${esc(m.by)}</small></div>
+      ${p.map(x => `<span class="warn" title="This mod didn't list support for that when it was added">${esc(x)}</span>`).join("")}
+      <button type="button" data-unpack="${esc(m.key)}" aria-label="Remove ${esc(m.title)}">×</button></div>`).join("")
+    : '<p class="hint">No mods yet. Search for mods and press "+ Add to pack", or open a modpack\'s mod list and add all of it.</p>';
+  $("#pack-log").innerHTML = d.log.slice(-15).reverse().map(l => `<li><b>${esc(l.by)}</b> ${esc(l.text)} · ${ago(new Date(l.at))}</li>`).join("");
+}
+$("#pack-mods").addEventListener("click", e => {
+  const b = e.target.closest("[data-unpack]");
+  if (b) packOps([{ op: "remove", key: b.dataset.unpack }]);
+});
+$("#pack-filter").addEventListener("input", renderPack);
+const commitName = () => { const v = $("#pack-name").value.trim(); if (v && v !== team.data?.name) packOps([{ op: "meta", name: v }]); };
+$("#pack-name").addEventListener("change", commitName);
+$("#pack-name").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } });
+$("#pack-version").addEventListener("change", e => packOps([{ op: "meta", version: e.target.value }]));
+$("#pack-loader").addEventListener("change", e => packOps([{ op: "meta", loader: e.target.value }]));
+$("#pack-me").addEventListener("change", e => { const v = e.target.value.trim(); if (v) { store.set("pf.name", v); pollPack(true); } });
+$("#pack-copy").addEventListener("click", async () => {
+  const el = $("#pack-link");
+  try { await navigator.clipboard.writeText(el.value); $("#pack-copy").textContent = "Copied"; }
+  catch { el.select(); $("#pack-copy").textContent = "Press Ctrl+C"; }
+  setTimeout(() => { $("#pack-copy").textContent = "Copy invite link"; }, 2000);
+});
+$("#pack-list").addEventListener("click", async () => {
+  const d = team.data; if (!d) return;
+  const text = `${d.name}${d.version ? " (" + d.version + (d.loader ? " " + d.loader : "") + ")" : ""}\n` + d.mods.map(m => `- ${m.title}: ${m.url}`).join("\n");
+  try { await navigator.clipboard.writeText(text); $("#pack-list").textContent = "Copied"; } catch { $("#pack-list").textContent = "Copy failed"; }
+  setTimeout(() => { $("#pack-list").textContent = "Copy mod list"; }, 2000);
+});
+$("#pack-search").addEventListener("click", () => {
+  const d = team.data; if (!d) return;
+  $("#type").value = "mod"; fillCats();
+  state.pickedVersions = new Set(d.version ? [d.version] : []); fillVersions();
+  $("#loader").value = d.loader || "";
+  state.include = []; state.exclude = []; renderChips();
+  $("#filters").open = true; $("#q").focus();
+  startSearch();
+});
+$("#pack-leave").addEventListener("click", leavePack);
+
+$("#open-team").addEventListener("click", () => {
+  if (team.id) { $("#pack").hidden = false; $("#pack").open = true; $("#pack").scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+  $("#team-me").value = store.get("pf.name") || "";
+  fillPackVersionSelect($("#team-version"), [...state.pickedVersions][0] || "");
+  $("#team-loader").value = $("#loader").value;
+  $("#team-needs-relay").hidden = !!state.proxy;
+  $("#team-msg").textContent = "";
+  $("#team").showModal();
+});
+$("#team-form").addEventListener("submit", async e => {
+  const action = e.submitter?.value;
+  if (action !== "start" && action !== "join") return;
+  e.preventDefault();
+  const me = $("#team-me").value.trim();
+  if (me) store.set("pf.name", me);
+  const msg = $("#team-msg");
+  try {
+    if (action === "start") {
+      if (!state.proxy) { msg.textContent = "Add your relay address under \"CurseForge key\" first."; return; }
+      msg.innerHTML = '<span class="spin"></span> Starting the pack…';
+      const j = await teamFetch("/packs", { by: myName(), name: $("#team-name").value.trim(), version: $("#team-version").value, loader: $("#team-loader").value }, state.proxy);
+      $("#team").close();
+      await openPack(j.id, state.proxy, { fresh: j });
+    } else {
+      const inv = parseInvite($("#team-join-link").value);
+      if (!inv) { msg.textContent = "That doesn't look like a Packfinder invite link. It should contain ?pack= and &relay=."; return; }
+      $("#team").close();
+      await openPack(inv.id, inv.relay);
+    }
+  } catch (err) { msg.textContent = err.message; }
+});
+
+/* ---------- Wiring ---------- */
+function renderSites() {
+  const ids = Object.keys(SITES);
+  $("#sites-list").innerHTML = ids.map(id => `<label class="dd-opt">
+      <input type="checkbox" value="${id}" ${state.sites.has(id) ? "checked" : ""}>
+      <span class="dot ${SITES[id].dot}"></span>${esc(SITES[id].name)}
+      ${SITE_HINT[id] ? `<small>${esc(id === "curseforge" && state.cfKey ? "key added" : SITE_HINT[id])}</small>` : ""}</label>`).join("");
+  const on = ids.filter(id => state.sites.has(id));
+  $("#sites-dots").innerHTML = on.map(id => `<span class="dot ${SITES[id].dot}"></span>`).join("");
+  $("#sites-text").textContent = !on.length ? "Pick sites" : on.length <= 2 ? on.map(siteName).join(" + ") : `${on.length} sites`;
+}
+function setSite(id, on) {
+  on ? state.sites.add(id) : state.sites.delete(id);
+  store.set("pf.sites", JSON.stringify([...state.sites]));
+  renderSites();
+  if (on && id === "curseforge" && !state.cfKey) { $("#sites-dd").open = false; $("#settings").showModal(); }
+}
+$("#sites-list").addEventListener("change", e => setSite(e.target.value, e.target.checked));
+$("#sites-go").addEventListener("click", () => { $("#sites-dd").open = false; startSearch(); });
+document.addEventListener("click", e => {
+  for (const dd of $$(".dd[open]")) if (!dd.contains(e.target)) dd.open = false;
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") for (const dd of $$(".dd[open]")) { dd.open = false; dd.querySelector("summary").focus(); }
+});
+$$(".mini-seg button").forEach(b => b.addEventListener("click", () => {
+  state.match = b.dataset.match;
+  $$(".mini-seg button").forEach(x => x.setAttribute("aria-pressed", x === b));
+}));
+$("#search-form").addEventListener("submit", e => {
+  e.preventDefault();
+  if (matchMedia("(max-width: 860px)").matches) $("#filters").open = false;
+  startSearch();
+});
+$("#reset").addEventListener("click", () => {
+  $("#search-form").reset();
+  state.include = []; state.exclude = []; state.cats.clear(); state.match = "all"; state.pickedVersions.clear();
+  $$(".mini-seg button").forEach(x => x.setAttribute("aria-pressed", x.dataset.match === "all"));
+  renderChips(); fillVersions(); fillCats();
+});
+$("#type").addEventListener("change", fillCats);
+$("#snapshots").addEventListener("change", fillVersions);
+$("#view-sort").addEventListener("change", renderResults);
+$("#more").addEventListener("click", () => scanMore(state.f?.depth || 300));
+$("#show-more").addEventListener("click", () => { state.showLimit += SHOW_STEP; renderAll(); });
+$("#stop").addEventListener("click", () => {
+  state.abort?.abort();
+  state.running = false;
+  for (const s of state.scan?.sources || []) s.done = true;
+  renderAll();
+});
+
+function cleanKey(v) {
+  return String(v || "").replace(/^\s*x-api-key\s*:\s*/i, "").replace(/["'`\s\u200b\ufeff]/g, "");
+}
+function describeKey(k) {
+  return k ? `Saved key: ${k.slice(0, 10)}…${k.slice(-4)} (${k.length} characters)` : "No key saved.";
+}
+async function testKey(key) {
+  const out = $("#key-status");
+  if (!key) { out.textContent = "Paste a key first."; return false; }
+  out.innerHTML = '<span class="spin"></span> Testing ' + esc(key.slice(0, 10)) + "…" + esc(key.slice(-4)) + " (" + key.length + " characters)…";
+  let r;
+  try {
+    r = await fetch(CF_API + "/games/" + CF_GAME, { headers: { "x-api-key": key, "Accept": "application/json" } });
+  } catch {
+    out.textContent = "Couldn't reach CurseForge from this page. The key may be fine, but the browser or the site hosting this page blocked the request."
+      + (location.protocol === "file:" ? " This page was opened from a file on your computer; try it on GitHub Pages instead." : "");
+    return false;
+  }
+  if (r.ok) { out.textContent = "The key works. CurseForge answered with the Minecraft game entry."; return true; }
+  let body = "";
+  try { body = (await r.text()).slice(0, 160); } catch {}
+  out.textContent = `CurseForge refused this key (error ${r.status}). Check that you copied the whole key with no missing characters. It should start with $2a$10$.`
+    + (location.protocol === "file:" ? " This page was opened from a file on your computer; CurseForge may refuse those, so also try it on GitHub Pages." : "")
+    + (body ? " CurseForge said: " + body : "");
+  return false;
+}
+$("#test-key").addEventListener("click", () => {
+  const k = cleanKey($("#cf-key").value);
+  $("#cf-key").value = k;
+  testKey(k);
+});
+$("#open-settings").addEventListener("click", () => {
+  $("#cf-proxy").value = state.proxy;
+  $("#cf-key").value = state.cfKey;
+  $("#key-status").textContent = describeKey(state.cfKey);
+  $("#settings").showModal();
+});
+$("#settings").addEventListener("close", () => {
+  if ($("#settings").returnValue === "save") {
+    state.cfKey = cleanKey($("#cf-key").value);
+    const proxy = $("#cf-proxy").value.trim().replace(/\/+$/, "");
+    if (proxy !== state.proxy) {
+      state.proxy = /^https:\/\//i.test(proxy) ? proxy : "";
+      store.set("pf.proxy", state.proxy || null);
+      cdn.fails = 0; cdn.blocked = false; cfManifestCache.clear();
+    }
+    store.set("pf.cfkey", state.cfKey || null);
+    renderKeyButton();
+    for (const c of [...state.include, ...state.exclude]) if (!c.cf) { c.linking = true; renderChips(); c.ready = linkChip(c).finally(() => { c.linking = false; renderChips(); }); }
+    renderSites();
+    if (state.cfKey && state.sites.has("curseforge")) startSearch();
+  } else if (!state.cfKey && state.sites.has("curseforge")) setSite("curseforge", false);
+});
+$("#clear-key").addEventListener("click", () => {
+  state.cfKey = ""; store.set("pf.cfkey", null); $("#cf-key").value = "";
+  renderKeyButton(); $("#settings").close("cancel");
+});
+function renderKeyButton() { $("#open-settings").textContent = state.cfKey ? "CurseForge key ✓" : "Add CurseForge key"; }
+
+$("#suggest").addEventListener("click", async e => {
+  const b = e.target.closest("[data-try]");
+  if (!b) return;
+  $("#type").value = "modpack"; fillCats();
+  $("#loader").value = b.dataset.loader || "";
+  state.include = []; state.exclude = [];
+  for (const raw of b.dataset.try.split(",")) {
+    const neg = raw.startsWith("!"), slug = raw.replace("!", "");
+    const p = await mr("/project/" + slug).catch(() => null);
+    if (p) addChip(neg ? "exclude" : "include", { source: "modrinth", id: p.id, slug: p.slug, title: p.title });
+  }
+  startSearch();
+});
+
+makePicker($("#inc-input"), $("#inc-list"), "include");
+makePicker($("#exc-input"), $("#exc-list"), "exclude");
+if (!state.cfKey) state.sites.delete("curseforge");
+if (!state.sites.size) state.sites.add("modrinth");
+renderSites();
+renderKeyButton(); renderChips(); fillVersions();
+if (matchMedia("(max-width: 860px)").matches) $("#filters").open = false;
+let cspWarned = false;
+document.addEventListener("securitypolicyviolation", e => {
+  if (cspWarned || !/modrinth|curseforge|modpacks\.ch|technicpack|papermc|spiget/.test(e.blockedURI || "")) return;
+  cspWarned = true;
+  note("The website hosting this page blocks requests to the mod sites, so searches can't run here. Free Neocities sites do this. Host the page somewhere that allows it (GitHub Pages, Cloudflare Pages, Netlify), use a Neocities Supporter account, or open the file directly on your computer.", "err", "csp");
+});
+loadTags().then(() => { if (team.data) renderPack(); });
+startSearch();
+{
+  const inv = parseInvite(location.href);
+  let saved = null;
+  try { saved = JSON.parse(store.get("pf.team") || "null"); } catch {}
+  const t = inv || (saved?.id && saved?.relay ? saved : null);
+  if (t) openPack(t.id, t.relay);
+}
+</script>
+</body>
+</html>
